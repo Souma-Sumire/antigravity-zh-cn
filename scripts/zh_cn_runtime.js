@@ -2084,6 +2084,10 @@
     "Receive product updates, tips, and promotions from Google Antigravity via email.": "通过电子邮件接收来自 Google Antigravity 的产品更新、技巧与促销信息。",
     "Your Plan:": "方案：",
     "Your Plan: Google AI Pro": "当前方案：Google AI Pro",
+    "Upgrade to AI Ultra": "升级至 AI Ultra",
+    "Upgrade to Google AI Ultra": "升级至 Google AI Ultra",
+    "Upgrade to AI Pro": "升级至 AI Pro",
+    "Upgrade to Google AI Pro": "升级至 Google AI Pro",
     "You can upgrade to a Google AI Ultra plan to receive the highest rate limits.": "您可以升级到 Google AI Ultra 计划以获得更高额的使用速率限制。",
     "Email": "电子邮件",
     "Labs": "实验室",
@@ -6861,7 +6865,8 @@
       /^Files?:\s*(.+?)\s+To:\s*(.+)$/i,
       (_m, files, to) => `文件：${files.trim()} · 目标：${to.trim()}`
     ],
-    [/^Open Subagent:\s*(.+)$/i, '打开子 Agent：$1']
+    [/^Open Subagent:\s*(.+)$/i, '打开子 Agent：$1'],
+    [/^Upgrade to\s+(.+)$/i, (_m, plan) => `升级至 ${plan.trim()}`]
   ];
 
   const MONTH_NAMES = {
