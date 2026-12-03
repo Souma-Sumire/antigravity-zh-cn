@@ -10113,7 +10113,52 @@
       regexRules: REGEX_RULES.length,
       customEntries: Object.keys(customDict).length,
       translatedTextNodes: state.translatedNodes.size
-    })
+    }),
+    teardown: () => {
+      state.instanceId = -1;
+      clearUpdateTimer();
+      cancelScheduledFlush();
+      clearPendingQueues();
+      if (state.sidebarEnsureTimer) {
+        clearTimeout(state.sidebarEnsureTimer);
+        state.sidebarEnsureTimer = null;
+      }
+      if (state.pruneTimer) {
+        clearTimeout(state.pruneTimer);
+        state.pruneTimer = null;
+      }
+      if (state.observer) {
+        try {
+          state.observer.disconnect();
+        } catch (_) {}
+        state.observer = null;
+      }
+      try {
+        deactivateLanguageSettings();
+      } catch (_) {}
+      restoreNativeArrayMap();
+      restoreAllToEnglish();
+      state.translatedNodes.clear();
+      state.translatedAttrElements.clear();
+      cleanupLegacySidebarUi();
+      const removeIds = [
+        SETTINGS_NAV_ITEM_ID,
+        SETTINGS_PANEL_ID,
+        SETTINGS_BTN_DOT_ID,
+        'agy-zh-cn-style'
+      ];
+      for (let i = 0; i < removeIds.length; i++) {
+        const el = document.getElementById(removeIds[i]);
+        if (el && el.parentNode) {
+          el.parentNode.removeChild(el);
+        }
+      }
+      try {
+        delete window.__AGY_I18N__;
+      } catch (_) {
+        window.__AGY_I18N__ = undefined;
+      }
+    }
   };
 
   function cleanupRemovedNode(node) {

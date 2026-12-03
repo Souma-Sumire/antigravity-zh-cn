@@ -10,9 +10,36 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
   global.__AGY_ZH_CN_MAIN_HOOK_LOADED__ = true;
 
   const pluginScriptsDir = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'zh-cn-ui', 'scripts');
+  const pluginConfigPath = path.join(os.homedir(), '.gemini', 'config', 'config.json');
   const configPath = path.join(os.homedir(), '.gemini', 'antigravity', 'translation_config.json');
   let cachedLanguageConfig = null;
   let cachedTitleTranslateEnabled = null;
+  let cachedPluginConfigMtime = -1;
+  let cachedPluginEnabled = true;
+
+  function isPluginEnabled() {
+    try {
+      if (!fs.existsSync(pluginConfigPath)) {
+        cachedPluginConfigMtime = -1;
+        cachedPluginEnabled = true;
+        return true;
+      }
+      const stat = fs.statSync(pluginConfigPath);
+      if (stat.mtimeMs !== cachedPluginConfigMtime) {
+        cachedPluginConfigMtime = stat.mtimeMs;
+        const cfg = JSON.parse(fs.readFileSync(pluginConfigPath, 'utf8')) || {};
+        const pluginCfg = cfg.plugins && cfg.plugins['zh-cn-ui'];
+        cachedPluginEnabled = !(pluginCfg && pluginCfg.enabled === false);
+      }
+      return cachedPluginEnabled;
+    } catch (_) {
+      return cachedPluginEnabled;
+    }
+  }
+
+  function isActiveZhCn() {
+    return isPluginEnabled() && getLanguageConfig() === 'zh-CN';
+  }
 
   function readConfigJson() {
     try {
@@ -432,7 +459,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
 
       electron.Menu.buildFromTemplate = function (template) {
         let translatedTemplate = template;
-        if (getLanguageConfig() === 'zh-CN') {
+        if (isActiveZhCn()) {
           try {
             translatedTemplate = translateMenuTemplate(template, false);
           } catch (_) {
@@ -450,7 +477,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
       if (typeof electron.Menu.setApplicationMenu === 'function') {
         const origSetApplicationMenu = electron.Menu.setApplicationMenu.bind(electron.Menu);
         electron.Menu.setApplicationMenu = function (menu) {
-          if (getLanguageConfig() === 'zh-CN' && menu && Array.isArray(menu.items)) {
+          if (isActiveZhCn() && menu && Array.isArray(menu.items)) {
             try {
               const rebuilt = origBuildFromTemplate(translateMenuTemplate(menu.items, true));
               return origSetApplicationMenu(rebuilt);
@@ -484,7 +511,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
           try {
             if (menu && Array.isArray(menu.items)) {
               attachMutableLabelAccessor(menu);
-              if (getLanguageConfig() === 'zh-CN') {
+              if (isActiveZhCn()) {
                 translateMenuItemsInPlace(menu);
               }
             }
@@ -534,7 +561,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
   };
 
   function translateDialogOptions(opts) {
-    if (getLanguageConfig() !== 'zh-CN') return opts;
+    if (!isActiveZhCn()) return opts;
     if (!opts || typeof opts !== 'object') return opts;
     const copy = Object.assign({}, opts);
     if (typeof copy.title === 'string' && DIALOG_TEXT_MAP[copy.title]) {
@@ -575,7 +602,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
       if (typeof electron.dialog.showErrorBox === 'function') {
         const origShowErrorBox = electron.dialog.showErrorBox.bind(electron.dialog);
         electron.dialog.showErrorBox = function (title, content) {
-          const isZh = getLanguageConfig() === 'zh-CN';
+          const isZh = isActiveZhCn();
           const nextTitle = isZh && typeof title === 'string' && DIALOG_TEXT_MAP[title] ? DIALOG_TEXT_MAP[title] : title;
           const nextContent = isZh && typeof content === 'string' && DIALOG_TEXT_MAP[content] ? DIALOG_TEXT_MAP[content] : content;
           return origShowErrorBox(nextTitle, nextContent);
@@ -585,7 +612,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
   } catch (_) {}
 
   function translateNotificationTextInMain(text) {
-    if (getLanguageConfig() !== 'zh-CN') return text;
+    if (!isActiveZhCn()) return text;
     if (!text || typeof text !== 'string') return text;
     const s = text.trim();
     if (!s) return text;
@@ -693,7 +720,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
     electron.ipcMain.__agyTitleApiBridgeRegistered = true;
     const callTimes = [];
     electron.ipcMain.handle('agy-translate-title', async (event, text) => {
-      if (!isTitleTranslateConfigEnabled()) return text;
+      if (!isPluginEnabled() || !isTitleTranslateConfigEnabled()) return text;
       const senderUrl = event?.senderFrame?.url || '';
       const isInternal =
         senderUrl.startsWith('file://') ||
@@ -903,7 +930,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
     let hasInjectedMainDoc = false;
 
     const runInjectImmediate = () => {
-      if (wc.isDestroyed()) return;
+      if (wc.isDestroyed() || !isPluginEnabled()) return;
       const url = wc.getURL ? wc.getURL() : '';
       if (!isAllowedPageUrl(url)) return;
       const code = getRuntimeScript();
@@ -916,14 +943,14 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
     };
 
     const ensureInjectIfMissing = () => {
-      if (wc.isDestroyed()) return;
+      if (wc.isDestroyed() || !isPluginEnabled()) return;
       const url = wc.getURL ? wc.getURL() : '';
       if (!isAllowedPageUrl(url)) return;
       wc.executeJavaScript('Boolean(window.__AGY_I18N__)', true)
         .then((hasI18n) => {
           if (hasI18n) {
             hasInjectedMainDoc = true;
-          } else if (!wc.isDestroyed()) {
+          } else if (!wc.isDestroyed() && isPluginEnabled()) {
             runInjectImmediate();
           }
         })
@@ -949,7 +976,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
 
     const injectSidecarSubframe = (frame) => {
       try {
-        if (!frame || (frame.isDestroyed && frame.isDestroyed()) || wc.isDestroyed()) return;
+        if (!isPluginEnabled() || !frame || (frame.isDestroyed && frame.isDestroyed()) || wc.isDestroyed()) return;
         const mainFrame = wc.mainFrame;
         if (!mainFrame || frame === mainFrame || frame.parent !== mainFrame) return;
         const frameUrl = String(frame.url || '');
@@ -1157,7 +1184,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
     });
 
     const syncInitialConfig = () => {
-      if (wc.isDestroyed()) return;
+      if (wc.isDestroyed() || !isPluginEnabled()) return;
       const enabled = isTitleTranslateConfigEnabled();
       wc.executeJavaScript(
         `try{window.__AGY_I18N__&&window.__AGY_I18N__.syncConfigFromMain(${enabled});}catch(_){}`,
@@ -1193,14 +1220,76 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
     });
   }
 
+  let lastWatchedPluginEnabled = isPluginEnabled();
+
+  function syncPluginStateAcrossWindows(nextEnabled) {
+    if (!electron.BrowserWindow || typeof electron.BrowserWindow.getAllWindows !== 'function') return;
+    const defaultSession = electron.session ? electron.session.defaultSession : null;
+    for (const win of electron.BrowserWindow.getAllWindows()) {
+      const targetWc = win && !win.isDestroyed() ? win.webContents : null;
+      if (!targetWc || targetWc.isDestroyed()) continue;
+      if (defaultSession && targetWc.session && targetWc.session !== defaultSession) continue;
+      if (!nextEnabled) {
+        const teardownExpr = 'try{window.__AGY_I18N__&&window.__AGY_I18N__.teardown&&window.__AGY_I18N__.teardown();}catch(_){}';
+        targetWc.executeJavaScript(teardownExpr, true).catch(() => {});
+        try {
+          const mf = targetWc.mainFrame;
+          if (mf && Array.isArray(mf.frames)) {
+            for (const sub of mf.frames) {
+              if (sub && sub !== mf && !(sub.isDestroyed && sub.isDestroyed())) {
+                Promise.resolve(sub.executeJavaScript(teardownExpr)).catch(() => {});
+              }
+            }
+          }
+        } catch (_) {}
+      } else {
+        targetWc.__agyZhCnInjected = false;
+        injectIntoWebContents(targetWc);
+        const code = getRuntimeScript();
+        if (code) {
+          const langLiteral = JSON.stringify(getLanguageConfig());
+          const prefix = `try{window.__AGY_MAIN_BOOT_HOOK_ACTIVE__=true;window.__AGY_INITIAL_LANG__=${langLiteral};}catch(_){}\n`;
+          targetWc.executeJavaScript(prefix + code, true).catch(() => {});
+        }
+      }
+    }
+  }
+
+  let pluginConfigWatched = false;
+  function startPluginConfigWatch() {
+    if (pluginConfigWatched) return;
+    pluginConfigWatched = true;
+    try {
+      fs.watchFile(pluginConfigPath, { persistent: false, interval: 1500 }, () => {
+        cachedPluginConfigMtime = -1;
+        const nextEnabled = isPluginEnabled();
+        if (nextEnabled !== lastWatchedPluginEnabled) {
+          lastWatchedPluginEnabled = nextEnabled;
+          syncPluginStateAcrossWindows(nextEnabled);
+        }
+      });
+    } catch (_) {}
+  }
+
+  function stopPluginConfigWatch() {
+    if (!pluginConfigWatched) return;
+    pluginConfigWatched = false;
+    try {
+      fs.unwatchFile(pluginConfigPath);
+    } catch (_) {}
+  }
+
   if (electron.app) {
+    startPluginConfigWatch();
     electron.app.on('web-contents-created', (_event, contents) => {
       injectIntoWebContents(contents);
     });
     electron.app.on('before-quit', () => {
+      stopPluginConfigWatch();
       scheduleOneShotPostUpdatePatchIfPending();
     });
     electron.app.on('will-quit', () => {
+      stopPluginConfigWatch();
       scheduleOneShotPostUpdatePatchIfPending();
     });
     electron.app.on('browser-window-created', (_event, win) => {

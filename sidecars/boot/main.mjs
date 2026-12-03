@@ -15,6 +15,7 @@ try {
 
 const scriptsDir = path.join(__dirname, '..', '..', 'scripts');
 const runtimeScriptPath = path.join(scriptsDir, 'zh_cn_runtime.js');
+const pluginConfigPath = path.join(os.homedir(), '.gemini', 'config', 'config.json');
 const configPath = path.join(os.homedir(), '.gemini', 'antigravity', 'translation_config.json');
 const cachePath = path.join(os.homedir(), '.gemini', 'antigravity', 'title_api_cache.json');
 const pidFile = path.join(os.tmpdir(), 'agy_zh_cn_sidecar.pid');
@@ -135,6 +136,17 @@ function fetchMainTarget(port) {
   });
 }
 
+function isPluginEnabled() {
+  try {
+    if (!fs.existsSync(pluginConfigPath)) return true;
+    const json = JSON.parse(fs.readFileSync(pluginConfigPath, 'utf8')) || {};
+    const pluginCfg = json.plugins && json.plugins['zh-cn-ui'];
+    return !(pluginCfg && pluginCfg.enabled === false);
+  } catch (_) {
+    return true;
+  }
+}
+
 function readConfiguredLanguage() {
   try {
     if (fs.existsSync(configPath)) {
@@ -248,6 +260,10 @@ class ZhCnSidecarBridge {
   }
 
   async injectIfNeeded(force = false) {
+    if (!isPluginEnabled()) {
+      await this.evaluate('try{window.__AGY_I18N__&&window.__AGY_I18N__.teardown&&window.__AGY_I18N__.teardown();}catch(_){}').catch(() => {});
+      return;
+    }
     if (!force) {
       const checkRes = await this.evaluate(
         '({ loaded: Boolean(window.__AGY_I18N__), mainHook: Boolean(window.__AGY_MAIN_BOOT_HOOK_ACTIVE__) })'
