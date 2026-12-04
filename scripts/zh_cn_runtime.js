@@ -119,6 +119,9 @@
   }
 
   const EXACT_MAP = {
+    "Show Automations": "显示自动化",
+    "Show Plugins": "显示插件",
+
     "Higher limits on AI Ultra": "AI Ultra 享有更高配额上限",
     "Start paid Pro for Argon & Neon": "开通付费 Pro 以使用 Argon 与 Neon",
     "Upgrade for highest rate limits": "升级以获取最高速率限制",
