@@ -119,6 +119,26 @@
   }
 
   const EXACT_MAP = {
+    "Higher limits on AI Ultra": "AI Ultra 享有更高配额上限",
+    "Start paid Pro for Argon & Neon": "开通付费 Pro 以使用 Argon 与 Neon",
+    "Upgrade for highest rate limits": "升级以获取最高速率限制",
+    "Upgrade for access": "升级以获取访问权限",
+    "Hide snow": "隐藏雪花",
+    "Configure what the agent can do in local and cloud conversations.": "配置智能体在本地和云端对话中可执行的操作。",
+    "Controls permissions for cloud conversations.": "控制云端对话的权限。",
+    "your Google AI Studio key": "您的 Google AI Studio 密钥",
+    "to use Gemini models at API pricing for chats on this computer.": "，即可在此计算机的对话中按 API 定价使用 Gemini 模型。",
+    "Configure global network secrets and environment variables for your cloud environments.": "为您的云端环境配置全局网络密钥和环境变量。",
+    "+ Add secret": "+ 添加密钥",
+    "+ Add variable": "+ 添加变量",
+    "No global network secrets saved yet.": "暂未保存全局网络密钥。",
+    "No network secrets saved for this project yet.": "此项目暂未保存网络密钥。",
+    "No global environment variables saved yet.": "暂未保存全局环境变量。",
+    "No environment variables saved for this project yet.": "此项目暂未保存环境变量。",
+    "Cloud Agents Data": "云端智能体数据",
+    "Delete all Cloud Agents data": "删除所有云端智能体数据",
+    "Permanently delete your cloud conversations, projects, scheduled tasks, connected plugins and settings. Data in the desktop app and your Google account are not affected.": "永久删除您的云端对话、项目、定时任务、已连接的插件和设置。桌面应用中的数据和您的 Google 账号不会受到影响。",
+
     "<1K users": "<1K 用户",
     "API Keys": "API 密钥",
     "Accurate": "准确",
