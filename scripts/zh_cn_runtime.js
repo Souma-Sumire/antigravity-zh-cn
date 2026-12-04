@@ -119,6 +119,11 @@
   }
 
   const EXACT_MAP = {
+    "Pin Project": "置顶项目",
+    "Unpin Project": "取消置顶项目",
+    "Pin project": "置顶项目",
+    "Unpin project": "取消置顶项目",
+
     "Show Automations": "显示自动化",
     "Show Plugins": "显示插件",
 
