@@ -6586,6 +6586,14 @@
       '等待命令执行完成（最长 $1 秒）'
     ],
     [
+      /^Waiting on\s+(\d+)\s+background\s+tasks?:\s*(.+)$/i,
+      '正在等待 $1 个后台任务: $2'
+    ],
+    [
+      /^Waiting on\s+(\d+)\s+background\s+tasks?$/i,
+      '正在等待 $1 个后台任务'
+    ],
+    [
       /^Searched for files:\s*(.+)$/i,
       '已搜索文件: $1'
     ],
