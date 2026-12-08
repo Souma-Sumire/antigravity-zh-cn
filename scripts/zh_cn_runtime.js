@@ -6611,6 +6611,14 @@
       '正在等待 $1 个后台任务'
     ],
     [
+      /^Waiting on\s+(\d+)\s+subagents?:\s*(.+)$/i,
+      '正在等待 $1 个子 Agent: $2'
+    ],
+    [
+      /^Waiting on\s+(\d+)\s+subagents?$/i,
+      '正在等待 $1 个子 Agent'
+    ],
+    [
       /^Searched for files:\s*(.+)$/i,
       '已搜索文件: $1'
     ],
