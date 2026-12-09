@@ -6045,7 +6045,30 @@
     "Searching older messages…": "正在搜索更早的消息…",
     "Searching older messages...": "正在搜索更早的消息...",
     "Couldn't load older messages — retry": "无法加载更早的消息 — 重试",
-    "Couldn't load older messages, retry": "无法加载更早的消息，重试"
+    "Couldn't load older messages, retry": "无法加载更早的消息，重试",
+    "Runs on this machine": "在本机运行",
+    "Runs in a cloud environment": "在云端环境中运行",
+    "Add Network Secret": "添加网络密钥",
+    "Never exposed inside your environment. The proxy injects this secret only on requests to allowed hosts.": "绝不会暴露在您的环境中。代理仅在向允许的主机发送请求时注入此密钥。",
+    "Paste a single KEY=VALUE line or fill fields below": "粘贴单行 KEY=VALUE 或填写下方字段",
+    "Paste .env": "粘贴 .env",
+    "Name": "名称",
+    "e.g. Service API Key": "例如：Service API Key",
+    "Secret value": "密钥值",
+    "Paste secret key (hidden after saving)": "粘贴密钥（保存后隐藏）",
+    "Allowed hosts": "允许的主机",
+    "At least one host is required (comma-separated). Leaving this empty does not allow all hosts.": "至少需要填写一个主机（以逗号分隔）。留空并不代表允许所有主机。",
+    "Auth format": "认证格式",
+    "Placeholder env var": "占位环境变量",
+    "Your environment gets a fake placeholder value under this name. The proxy swaps in the real secret only on requests to allowed hosts.": "您的环境将在此名称下获得一个模拟占位值。代理仅在向允许的主机发送请求时将其替换为真实密钥。",
+    "Save Secret": "保存密钥",
+    "Add Environment Variable": "添加环境变量",
+    "Code in the environment can read this value directly. Use Network Secrets for API keys instead.": "环境中的代码可以直接读取此值。API 密钥请改用网络密钥。",
+    "e.g. App Environment": "例如：App Environment",
+    "Key": "键",
+    "Value": "值",
+    "Enter value (hidden after saving; multiline supported)": "输入值（保存后隐藏；支持多行）",
+    "Save Variable": "保存变量"
   };
 
   const BUILT_IN_ENTRY_COUNT = Object.keys(EXACT_MAP).length;
