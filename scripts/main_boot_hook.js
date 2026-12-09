@@ -9,9 +9,13 @@ const { spawn } = require('child_process');
 if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
   global.__AGY_ZH_CN_MAIN_HOOK_LOADED__ = true;
 
+  const {
+    PLUGIN_CONFIG_PATH: pluginConfigPath,
+    readConfigJson,
+    saveConfigPatch,
+    loadPluginUpdater: loadPluginUpdaterFromDirs
+  } = require('./shared_utils');
   const pluginScriptsDir = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'zh-cn-ui', 'scripts');
-  const pluginConfigPath = path.join(os.homedir(), '.gemini', 'config', 'config.json');
-  const configPath = path.join(os.homedir(), '.gemini', 'antigravity', 'translation_config.json');
   let cachedLanguageConfig = null;
   let cachedTitleTranslateEnabled = null;
   let cachedPluginConfigMtime = -1;
@@ -27,7 +31,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
       const stat = fs.statSync(pluginConfigPath);
       if (stat.mtimeMs !== cachedPluginConfigMtime) {
         cachedPluginConfigMtime = stat.mtimeMs;
-        const cfg = JSON.parse(fs.readFileSync(pluginConfigPath, 'utf8')) || {};
+        const cfg = readConfigJson(pluginConfigPath);
         const pluginCfg = cfg.plugins && cfg.plugins['zh-cn-ui'];
         cachedPluginEnabled = !(pluginCfg && pluginCfg.enabled === false);
       }
@@ -39,15 +43,6 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
 
   function isActiveZhCn() {
     return isPluginEnabled() && getLanguageConfig() === 'zh-CN';
-  }
-
-  function readConfigJson() {
-    try {
-      if (fs.existsSync(configPath)) {
-        return JSON.parse(fs.readFileSync(configPath, 'utf8')) || {};
-      }
-    } catch (_) {}
-    return {};
   }
 
   function isTitleTranslateConfigEnabled() {
@@ -64,14 +59,8 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
   function saveTitleTranslateConfig(enabled) {
     const normalized = Boolean(enabled);
     cachedTitleTranslateEnabled = normalized;
-    try {
-      const dir = path.dirname(configPath);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      const current = readConfigJson();
-      current.enableRemoteTitleTranslation = normalized;
-      fs.writeFileSync(configPath, JSON.stringify(current, null, 2), 'utf8');
-      process.env.AGY_ENABLE_REMOTE_TITLE_TRANSLATION = normalized ? '1' : '0';
-    } catch (_) {}
+    saveConfigPatch({ enableRemoteTitleTranslation: normalized });
+    process.env.AGY_ENABLE_REMOTE_TITLE_TRANSLATION = normalized ? '1' : '0';
   }
 
   function getLanguageConfig() {
@@ -84,13 +73,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
   function saveLanguageConfig(lang) {
     const normalized = lang === 'en-US' ? 'en-US' : 'zh-CN';
     cachedLanguageConfig = normalized;
-    try {
-      const dir = path.dirname(configPath);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      const current = readConfigJson();
-      current.language = normalized;
-      fs.writeFileSync(configPath, JSON.stringify(current, null, 2), 'utf8');
-    } catch (_) {}
+    saveConfigPatch({ language: normalized });
   }
 
   const MENU_MAP = {
@@ -748,19 +731,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
   let updateActionInFlight = false;
 
   function loadPluginUpdater() {
-    const candidates = [
-      path.join(pluginScriptsDir, 'plugin_updater.js'),
-      path.join(__dirname, 'plugin_updater.js')
-    ];
-    for (const p of candidates) {
-      try {
-        if (fs.existsSync(p)) {
-          delete require.cache[require.resolve(p)];
-          return require(p);
-        }
-      } catch (_) {}
-    }
-    return null;
+    return loadPluginUpdaterFromDirs([pluginScriptsDir, __dirname]);
   }
 
   function sendUpdateEventToWebContents(wc, payload) {

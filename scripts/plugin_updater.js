@@ -8,13 +8,13 @@ const https = require('https');
 const tls = require('tls');
 const crypto = require('crypto');
 const { URL } = require('url');
-const { execFile, execSync } = require('child_process');
+const { execFile } = require('child_process');
+const { getProxyConfig: getSharedProxyConfig, copyDirRecursive } = require('./shared_utils');
 
 const DEFAULT_REPO_OWNER = 'Souma-Sumire';
 const DEFAULT_REPO_NAME = 'antigravity-zh-cn';
 const DEFAULT_BRANCH = 'main';
 const DEFAULT_PLUGIN_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'zh-cn-ui');
-const IGNORE_NAMES = new Set(['.git', 'node_modules', '.workbuddy', '.vscode', '.idea', 'scratch']);
 const TRACKED_FILES = [
   'scripts/zh_cn_runtime.js',
   'scripts/main_boot_hook.js',
@@ -47,43 +47,7 @@ function getLocalHash(pluginDir = DEFAULT_PLUGIN_DIR) {
 }
 
 function getProxyConfig() {
-  let rawProxy =
-    process.env.HTTPS_PROXY ||
-    process.env.https_proxy ||
-    process.env.HTTP_PROXY ||
-    process.env.http_proxy ||
-    process.env.ALL_PROXY ||
-    process.env.all_proxy;
-
-  if (!rawProxy && process.platform === 'win32') {
-    try {
-      const regOut = execSync(
-        'reg query "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"',
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000, windowsHide: true }
-      );
-      const enableMatch = regOut.match(/ProxyEnable\s+REG_DWORD\s+0x([0-9a-fA-F]+)/);
-      const serverMatch = regOut.match(/ProxyServer\s+REG_SZ\s+([^\r\n]+)/);
-      if ((!enableMatch || parseInt(enableMatch[1], 16) !== 0) && serverMatch && serverMatch[1]) {
-        rawProxy = serverMatch[1].trim();
-      }
-    } catch (_) {}
-  }
-
-  if (!rawProxy) return null;
-  try {
-    const parsed = new URL(
-      rawProxy.startsWith('http://') || rawProxy.startsWith('https://') || rawProxy.startsWith('socks5://')
-        ? rawProxy
-        : `http://${rawProxy}`
-    );
-    if (parsed.protocol === 'socks5:') return null;
-    return {
-      host: parsed.hostname || '127.0.0.1',
-      port: parseInt(parsed.port, 10) || 7897
-    };
-  } catch (_) {
-    return null;
-  }
+  return getSharedProxyConfig({ includeWindowsRegistry: true });
 }
 
 function requestWithElectronNet(targetUrl, timeoutMs) {
@@ -256,21 +220,6 @@ function execFileAsync(cmd, args, options = {}) {
       }
     });
   });
-}
-
-function copyDirRecursive(src, dest) {
-  if (path.resolve(src) === path.resolve(dest)) return;
-  fs.mkdirSync(dest, { recursive: true });
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    if (IGNORE_NAMES.has(entry.name) || entry.name.endsWith('.tmp') || entry.name.endsWith('.log')) continue;
-    const srcPath = path.join(src, entry.name);
-    const destPath = path.join(dest, entry.name);
-    if (entry.isDirectory()) {
-      copyDirRecursive(srcPath, destPath);
-    } else {
-      fs.copyFileSync(srcPath, destPath);
-    }
-  }
 }
 
 function findPluginRoot(extractDir) {

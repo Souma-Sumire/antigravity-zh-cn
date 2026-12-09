@@ -3,6 +3,7 @@ const path = require('path');
 const os = require('os');
 const http = require('http');
 const { execFileSync } = require('child_process');
+const { copyDirRecursive } = require('./shared_utils');
 
 const targetPluginDir = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'zh-cn-ui');
 
@@ -17,22 +18,6 @@ for (const dir of candidateDirs) {
   if (fs.existsSync(path.join(dir, 'plugin.json'))) {
     sourcePluginDir = dir;
     break;
-  }
-}
-
-function copyDirRecursive(src, dest) {
-  if (path.resolve(src) === path.resolve(dest)) return;
-  fs.mkdirSync(dest, { recursive: true });
-  const IGNORE_NAMES = new Set(['.git', 'node_modules', '.workbuddy', '.vscode', '.idea', 'scratch']);
-  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
-    if (IGNORE_NAMES.has(entry.name) || entry.name.endsWith('.tmp') || entry.name.endsWith('.log')) continue;
-    const srcPath = path.join(src, entry.name);
-    const destPath = path.join(dest, entry.name);
-    if (entry.isDirectory()) {
-      copyDirRecursive(srcPath, destPath);
-    } else {
-      fs.copyFileSync(srcPath, destPath);
-    }
   }
 }
 

@@ -1,21 +1,13 @@
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const http = require('http');
-
-function resolveDevToolsPortFile() {
-  if (process.env.AGY_DEVTOOLS_PORT_FILE) {
-    return process.env.AGY_DEVTOOLS_PORT_FILE;
-  }
-  if (process.platform === 'win32') {
-    const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-    return path.join(appData, 'Antigravity', 'DevToolsActivePort');
-  }
-  if (process.platform === 'darwin') {
-    return path.join(os.homedir(), 'Library', 'Application Support', 'Antigravity', 'DevToolsActivePort');
-  }
-  return path.join(os.homedir(), '.config', 'Antigravity', 'DevToolsActivePort');
-}
+const {
+  resolveDevToolsPortFile,
+  readConfiguredLanguage,
+  isTitleTranslateConfigEnabled,
+  readTitleCacheJson,
+  buildTitleCachePrefix
+} = require('./shared_utils');
 
 const runtimeScriptPath = path.join(__dirname, 'zh_cn_runtime.js');
 const devToolsPortFile = resolveDevToolsPortFile();
@@ -152,24 +144,6 @@ function isCandidateTargetUrl(rawUrl, targetType) {
   }
 }
 
-function readTranslationConfig() {
-  let enableRemoteTitleTranslation = process.env.AGY_ENABLE_REMOTE_TITLE_TRANSLATION === '1';
-  let language = 'zh-CN';
-  try {
-    const configFile = path.join(os.homedir(), '.gemini', 'antigravity', 'translation_config.json');
-    if (fs.existsSync(configFile)) {
-      const json = JSON.parse(fs.readFileSync(configFile, 'utf8')) || {};
-      if (!enableRemoteTitleTranslation) {
-        enableRemoteTitleTranslation = Boolean(json.enableRemoteTitleTranslation);
-      }
-      if (json.language === 'en-US' || json.language === 'zh-CN') {
-        language = json.language;
-      }
-    }
-  } catch (_) {}
-  return { enableRemoteTitleTranslation, language };
-}
-
 const PREFLIGHT_EXPR = `(function(){try{var loc=globalThis.location,p=String(loc&&loc.protocol||"").toLowerCase(),isPlugin=p==="plugin:",isVscode=p==="vscode-file:"||p==="vscode-webview:",isTop=true;try{isTop=window.self===window.top;}catch(_){isTop=false;}var isHub=isPlugin||isVscode||(isTop&&Boolean(window.electronNative||window.nativeStorage||(typeof document!=="undefined"&&document.querySelector('link[href*="jetbox.css"], .agy-shell, [data-testid="sidebar-split"], [data-testid="settings-button"]'))));var i18n=window.__AGY_I18N__;return {isHub:isHub,isPlugin:isPlugin,loaded:Boolean(i18n),lang:i18n&&i18n.getLanguage?i18n.getLanguage():null};}catch(_){return {isHub:false,isPlugin:false,loaded:false,lang:null};}})()`;
 
 async function injectOnce(action = 'apply') {
@@ -179,22 +153,16 @@ async function injectOnce(action = 'apply') {
   let titleCacheJson = '';
   let titleCacheCode = '';
   const getTitleCache = () => {
-    if (titleCacheLoaded) return { titleCacheJson, titleCacheCode };
-    titleCacheLoaded = true;
-    try {
-      const cacheFile = path.join(os.homedir(), '.gemini', 'antigravity', 'title_api_cache.json');
-      if (fs.existsSync(cacheFile)) {
-        const cacheStr = fs.readFileSync(cacheFile, 'utf8');
-        titleCacheJson = JSON.stringify(JSON.parse(cacheStr));
-        titleCacheCode = `try{window.__AGY_TITLE_CACHE__=Object.assign(window.__AGY_TITLE_CACHE__||{},${titleCacheJson});}catch(_){}\n`;
-      }
-    } catch (_) {}
+    if (!titleCacheLoaded) {
+      titleCacheLoaded = true;
+      titleCacheJson = readTitleCacheJson();
+      titleCacheCode = buildTitleCachePrefix();
+    }
     return { titleCacheJson, titleCacheCode };
   };
 
-  const cfg = readTranslationConfig();
-  const titleTransEnabled = cfg.enableRemoteTitleTranslation;
-  const configuredLang = cfg.language;
+  const titleTransEnabled = isTitleTranslateConfigEnabled();
+  const configuredLang = readConfiguredLanguage();
   const pages = targets.filter(
     (t) => t.webSocketDebuggerUrl && isCandidateTargetUrl(t.url, t.type)
   );

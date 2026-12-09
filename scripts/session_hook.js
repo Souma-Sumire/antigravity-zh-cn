@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { asarPath, isAsarPatched, install } = require('./install_boot_hook');
+const { isTitleTranslateConfigEnabled } = require('./shared_utils');
 
 try {
   if (fs.existsSync(asarPath) && !isAsarPatched(asarPath)) {
@@ -30,15 +31,7 @@ if (shouldRun) {
   try {
     const injectScript = path.join(__dirname, 'inject_live.js');
     const syncScript = path.join(__dirname, 'sync_historical_titles.js');
-    let enableRemote = process.env.AGY_ENABLE_REMOTE_TITLE_TRANSLATION === '1';
-    if (!enableRemote) {
-      try {
-        const configPath = path.join(os.homedir(), '.gemini', 'antigravity', 'translation_config.json');
-        if (fs.existsSync(configPath)) {
-          enableRemote = Boolean(JSON.parse(fs.readFileSync(configPath, 'utf8')).enableRemoteTitleTranslation);
-        }
-      } catch (_) {}
-    }
+    const enableRemote = isTitleTranslateConfigEnabled();
 
     let hasLegacyBackup = false;
     try {

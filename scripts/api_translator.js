@@ -2,13 +2,14 @@
 
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 const http = require('http');
 const https = require('https');
 const tls = require('tls');
-const { URL } = require('url');
-
-const CACHE_FILE = path.join(os.homedir(), '.gemini', 'antigravity', 'title_api_cache.json');
+const {
+  TITLE_CACHE_PATH: CACHE_FILE,
+  isTitleTranslateConfigEnabled: isRemoteTranslateEnabled,
+  getProxyConfig
+} = require('./shared_utils');
 
 function isValidTranslationText(s) {
   if (!s || typeof s !== 'string') return false;
@@ -57,80 +58,33 @@ function formatPangu(text) {
     .trim();
 }
 
-function isRemoteTranslateEnabled() {
-  if (process.env.AGY_DISABLE_REMOTE_TRANSLATE === '1' || process.env.AGY_OFFLINE === '1') {
-    return false;
-  }
-  if (process.env.AGY_ENABLE_REMOTE_TITLE_TRANSLATION === '1') {
-    return true;
-  }
-  try {
-    const configPath = path.join(os.homedir(), '.gemini', 'antigravity', 'translation_config.json');
-    if (fs.existsSync(configPath)) {
-      const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      return Boolean(cfg.enableRemoteTitleTranslation);
-    }
-  } catch (_) {}
-  return false;
-}
-
-function getProxyConfig() {
-  const envProxy =
-    process.env.HTTPS_PROXY ||
-    process.env.https_proxy ||
-    process.env.HTTP_PROXY ||
-    process.env.http_proxy ||
-    process.env.ALL_PROXY ||
-    process.env.all_proxy;
-
-  if (envProxy) {
-    try {
-      const url = new URL(
-        envProxy.startsWith('http://') || envProxy.startsWith('https://') || envProxy.startsWith('socks5://')
-          ? envProxy
-          : `http://${envProxy}`
-      );
-      if (url.protocol === 'socks5:') {
-        return null;
-      }
-      return {
-        protocol: url.protocol,
-        host: url.hostname || '127.0.0.1',
-        port: parseInt(url.port, 10) || 7897
-      };
-    } catch (_) {}
-  }
-
-  return null;
-}
-
-function requestMicrosoftTranslate(texts, proxyConfig) {
+function httpsRequestJson({ host, path: apiPath, method = 'GET', headers = {}, body = null, proxyConfig, label }) {
   return new Promise((resolve, reject) => {
-    const isSingle = typeof texts === 'string';
-    const list = isSingle ? [texts] : texts;
-    const postData = JSON.stringify(list);
-    const targetHost = 'edge.microsoft.com';
-    const apiPath = '/translate/translatetext?to=zh-Hans';
-
     const handleResponse = (res) => {
       const chunks = [];
       res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
       res.on('end', () => {
-        const body = Buffer.concat(chunks).toString('utf8');
+        const raw = Buffer.concat(chunks).toString('utf8');
         try {
-          const json = JSON.parse(body);
-          if (Array.isArray(json)) {
-            const results = json.map((item) =>
-              item && Array.isArray(item.translations) && item.translations[0] ? item.translations[0].text : ''
-            );
-            resolve(isSingle ? results[0] : results);
-          } else {
-            reject(new Error(`Microsoft API parse error: ${body.slice(0, 100)}`));
-          }
+          resolve({ json: JSON.parse(raw), raw });
         } catch (e) {
           reject(e);
         }
       });
+    };
+
+    const sendHttps = (extraOpts, timeoutMsg) => {
+      const req = https.request(
+        Object.assign({ host, path: apiPath, method, headers, timeout: 5000 }, extraOpts),
+        handleResponse
+      );
+      req.on('error', reject);
+      req.on('timeout', () => {
+        req.destroy();
+        reject(new Error(timeoutMsg));
+      });
+      if (body !== null) req.write(body);
+      req.end();
     };
 
     if (proxyConfig && proxyConfig.host && proxyConfig.port) {
@@ -138,53 +92,21 @@ function requestMicrosoftTranslate(texts, proxyConfig) {
         host: proxyConfig.host,
         port: proxyConfig.port,
         method: 'CONNECT',
-        path: `${targetHost}:443`,
+        path: `${host}:443`,
         timeout: 4000
       });
-
       connectReq.on('connect', (res, socket) => {
         if (res.statusCode !== 200) {
           return reject(new Error(`Proxy CONNECT rejected: ${res.statusCode}`));
         }
-
-        const tlsSocket = tls.connect(
-          {
-            socket,
-            servername: targetHost,
-            rejectUnauthorized: true
-          },
-          () => {
-            const req = https.request(
-              {
-                host: targetHost,
-                path: apiPath,
-                method: 'POST',
-                createConnection: () => tlsSocket,
-                headers: {
-                  Host: targetHost,
-                  'Content-Type': 'application/json',
-                  'Content-Length': Buffer.byteLength(postData),
-                  'User-Agent':
-                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0'
-                },
-                timeout: 5000
-              },
-              handleResponse
-            );
-
-            req.on('error', reject);
-            req.on('timeout', () => {
-              req.destroy();
-              reject(new Error('Microsoft request timeout'));
-            });
-            req.write(postData);
-            req.end();
-          }
-        );
-
+        const tlsSocket = tls.connect({ socket, servername: host, rejectUnauthorized: true }, () => {
+          sendHttps(
+            { createConnection: () => tlsSocket, headers: Object.assign({ Host: host }, headers) },
+            `${label} request timeout`
+          );
+        });
         tlsSocket.on('error', reject);
       });
-
       connectReq.on('error', reject);
       connectReq.on('timeout', () => {
         connectReq.destroy();
@@ -192,237 +114,69 @@ function requestMicrosoftTranslate(texts, proxyConfig) {
       });
       connectReq.end();
     } else {
-      const req = https.request(
-        {
-          host: targetHost,
-          path: apiPath,
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Content-Length': Buffer.byteLength(postData),
-            'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0'
-          },
-          timeout: 5000
-        },
-        handleResponse
-      );
-
-      req.on('error', reject);
-      req.on('timeout', () => {
-        req.destroy();
-        reject(new Error('Direct Microsoft request timeout'));
-      });
-      req.write(postData);
-      req.end();
+      sendHttps({}, `Direct ${label} request timeout`);
     }
   });
 }
 
-function requestGoogleTranslate(text, proxyConfig) {
-  return new Promise((resolve, reject) => {
-    const q = encodeURIComponent(text);
-    const targetHost = 'clients5.google.com';
-    const apiPath = `/translate_a/t?client=dict-chrome-ex&sl=auto&tl=zh-CN&q=${q}`;
-
-    const handleResponse = (res) => {
-      const chunks = [];
-      res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-      res.on('end', () => {
-        const body = Buffer.concat(chunks).toString('utf8');
-        try {
-          const json = JSON.parse(body);
-          if (Array.isArray(json) && json[0] && typeof json[0][0] === 'string') {
-            resolve(json[0][0]);
-          } else {
-            reject(new Error(`Google API parse error: ${body.slice(0, 100)}`));
-          }
-        } catch (e) {
-          reject(e);
-        }
-      });
-    };
-
-    if (proxyConfig && proxyConfig.host && proxyConfig.port) {
-      const connectReq = http.request({
-        host: proxyConfig.host,
-        port: proxyConfig.port,
-        method: 'CONNECT',
-        path: `${targetHost}:443`,
-        timeout: 4000
-      });
-
-      connectReq.on('connect', (res, socket) => {
-        if (res.statusCode !== 200) {
-          return reject(new Error(`Proxy CONNECT rejected: ${res.statusCode}`));
-        }
-
-        const tlsSocket = tls.connect(
-          {
-            socket,
-            servername: targetHost,
-            rejectUnauthorized: true
-          },
-          () => {
-            const req = https.request(
-              {
-                host: targetHost,
-                path: apiPath,
-                createConnection: () => tlsSocket,
-                headers: {
-                  Host: targetHost,
-                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-                },
-                timeout: 5000
-              },
-              handleResponse
-            );
-
-            req.on('error', reject);
-            req.on('timeout', () => {
-              req.destroy();
-              reject(new Error('Google request timeout'));
-            });
-            req.end();
-          }
-        );
-
-        tlsSocket.on('error', reject);
-      });
-
-      connectReq.on('error', reject);
-      connectReq.on('timeout', () => {
-        connectReq.destroy();
-        reject(new Error('Proxy connect timeout'));
-      });
-      connectReq.end();
-    } else {
-      const req = https.request(
-        {
-          host: targetHost,
-          path: apiPath,
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-          },
-          timeout: 5000
-        },
-        handleResponse
-      );
-
-      req.on('error', reject);
-      req.on('timeout', () => {
-        req.destroy();
-        reject(new Error('Direct Google request timeout'));
-      });
-      req.end();
-    }
+async function requestMicrosoftTranslate(texts, proxyConfig) {
+  const isSingle = typeof texts === 'string';
+  const postData = JSON.stringify(isSingle ? [texts] : texts);
+  const { json, raw } = await httpsRequestJson({
+    host: 'edge.microsoft.com',
+    path: '/translate/translatetext?to=zh-Hans',
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(postData),
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0'
+    },
+    body: postData,
+    proxyConfig,
+    label: 'Microsoft'
   });
+  if (Array.isArray(json)) {
+    const results = json.map((item) =>
+      item && Array.isArray(item.translations) && item.translations[0] ? item.translations[0].text : ''
+    );
+    return isSingle ? results[0] : results;
+  }
+  throw new Error(`Microsoft API parse error: ${raw.slice(0, 100)}`);
 }
 
-function requestMyMemory(text, proxyConfig) {
-  return new Promise((resolve, reject) => {
-    const q = encodeURIComponent(text);
-    const targetHost = 'api.mymemory.translated.net';
-    const apiPath = `/get?q=${q}&langpair=en|zh-CN`;
-
-    const handleResponse = (res) => {
-      const chunks = [];
-      res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-      res.on('end', () => {
-        const body = Buffer.concat(chunks).toString('utf8');
-        try {
-          const json = JSON.parse(body);
-          if (
-            json &&
-            json.responseStatus === 200 &&
-            json.responseData &&
-            json.responseData.translatedText &&
-            isValidTranslationText(json.responseData.translatedText)
-          ) {
-            resolve(json.responseData.translatedText);
-          } else {
-            reject(new Error(`MyMemory API error: ${body.slice(0, 100)}`));
-          }
-        } catch (e) {
-          reject(e);
-        }
-      });
-    };
-
-    if (proxyConfig && proxyConfig.host && proxyConfig.port) {
-      const connectReq = http.request({
-        host: proxyConfig.host,
-        port: proxyConfig.port,
-        method: 'CONNECT',
-        path: `${targetHost}:443`,
-        timeout: 4000
-      });
-
-      connectReq.on('connect', (res, socket) => {
-        if (res.statusCode !== 200) {
-          return reject(new Error(`Proxy CONNECT rejected: ${res.statusCode}`));
-        }
-
-        const tlsSocket = tls.connect(
-          {
-            socket,
-            servername: targetHost,
-            rejectUnauthorized: true
-          },
-          () => {
-            const req = https.request(
-              {
-                host: targetHost,
-                path: apiPath,
-                createConnection: () => tlsSocket,
-                headers: {
-                  Host: targetHost,
-                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-                },
-                timeout: 5000
-              },
-              handleResponse
-            );
-
-            req.on('error', reject);
-            req.on('timeout', () => {
-              req.destroy();
-              reject(new Error('MyMemory request timeout'));
-            });
-            req.end();
-          }
-        );
-
-        tlsSocket.on('error', reject);
-      });
-
-      connectReq.on('error', reject);
-      connectReq.on('timeout', () => {
-        connectReq.destroy();
-        reject(new Error('Proxy connect timeout'));
-      });
-      connectReq.end();
-    } else {
-      const req = https.request(
-        {
-          host: targetHost,
-          path: apiPath,
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-          },
-          timeout: 5000
-        },
-        handleResponse
-      );
-
-      req.on('error', reject);
-      req.on('timeout', () => {
-        req.destroy();
-        reject(new Error('Direct MyMemory timeout'));
-      });
-      req.end();
-    }
+async function requestGoogleTranslate(text, proxyConfig) {
+  const { json, raw } = await httpsRequestJson({
+    host: 'clients5.google.com',
+    path: `/translate_a/t?client=dict-chrome-ex&sl=auto&tl=zh-CN&q=${encodeURIComponent(text)}`,
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+    proxyConfig,
+    label: 'Google'
   });
+  if (Array.isArray(json) && json[0] && typeof json[0][0] === 'string') {
+    return json[0][0];
+  }
+  throw new Error(`Google API parse error: ${raw.slice(0, 100)}`);
+}
+
+async function requestMyMemory(text, proxyConfig) {
+  const { json, raw } = await httpsRequestJson({
+    host: 'api.mymemory.translated.net',
+    path: `/get?q=${encodeURIComponent(text)}&langpair=en|zh-CN`,
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
+    proxyConfig,
+    label: 'MyMemory'
+  });
+  if (
+    json &&
+    json.responseStatus === 200 &&
+    json.responseData &&
+    json.responseData.translatedText &&
+    isValidTranslationText(json.responseData.translatedText)
+  ) {
+    return json.responseData.translatedText;
+  }
+  throw new Error(`MyMemory API error: ${raw.slice(0, 100)}`);
 }
 
 const PROTECTED_TERMS = [

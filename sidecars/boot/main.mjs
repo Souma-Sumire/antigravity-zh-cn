@@ -15,9 +15,17 @@ try {
 
 const scriptsDir = path.join(__dirname, '..', '..', 'scripts');
 const runtimeScriptPath = path.join(scriptsDir, 'zh_cn_runtime.js');
-const pluginConfigPath = path.join(os.homedir(), '.gemini', 'config', 'config.json');
-const configPath = path.join(os.homedir(), '.gemini', 'antigravity', 'translation_config.json');
-const cachePath = path.join(os.homedir(), '.gemini', 'antigravity', 'title_api_cache.json');
+const {
+  resolveDevToolsPortFile: getDevToolsPortFile,
+  readDevToolsPort,
+  isPluginEnabled,
+  readConfiguredLanguage,
+  isTitleTranslateConfigEnabled,
+  saveTitleTranslateConfig,
+  saveConfigPatch,
+  buildTitleCachePrefix,
+  loadPluginUpdater: loadPluginUpdaterFromDirs
+} = require(path.join(scriptsDir, 'shared_utils.js'));
 const pidFile = path.join(os.tmpdir(), 'agy_zh_cn_sidecar.pid');
 
 try {
@@ -58,32 +66,6 @@ function ensureAsarBootHook() {
     }
   } catch (_) {}
   return false;
-}
-
-function getDevToolsPortFile() {
-  if (process.env.AGY_DEVTOOLS_PORT_FILE) {
-    return process.env.AGY_DEVTOOLS_PORT_FILE;
-  }
-  if (process.platform === 'win32') {
-    const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-    return path.join(appData, 'Antigravity', 'DevToolsActivePort');
-  }
-  if (process.platform === 'darwin') {
-    return path.join(os.homedir(), 'Library', 'Application Support', 'Antigravity', 'DevToolsActivePort');
-  }
-  return path.join(os.homedir(), '.config', 'Antigravity', 'DevToolsActivePort');
-}
-
-function readDevToolsPort() {
-  const portFile = getDevToolsPortFile();
-  if (!fs.existsSync(portFile)) return null;
-  try {
-    const lines = fs.readFileSync(portFile, 'utf8').trim().split(/\r?\n/);
-    const port = parseInt(lines[0], 10);
-    return Number.isInteger(port) && port > 0 ? port : null;
-  } catch (_) {
-    return null;
-  }
 }
 
 function fetchMainTarget(port) {
@@ -136,81 +118,20 @@ function fetchMainTarget(port) {
   });
 }
 
-function isPluginEnabled() {
-  try {
-    if (!fs.existsSync(pluginConfigPath)) return true;
-    const json = JSON.parse(fs.readFileSync(pluginConfigPath, 'utf8')) || {};
-    const pluginCfg = json.plugins && json.plugins['zh-cn-ui'];
-    return !(pluginCfg && pluginCfg.enabled === false);
-  } catch (_) {
-    return true;
-  }
-}
-
-function readConfiguredLanguage() {
-  try {
-    if (fs.existsSync(configPath)) {
-      const json = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      if (json && json.language === 'en-US') return 'en-US';
-    }
-  } catch (_) {}
-  return 'zh-CN';
-}
-
-function isTitleTranslateConfigEnabled() {
-  if (process.env.AGY_DISABLE_REMOTE_TRANSLATE === '1' || process.env.AGY_OFFLINE === '1') {
-    return false;
-  }
-  if (process.env.AGY_ENABLE_REMOTE_TITLE_TRANSLATION === '1') return true;
-  try {
-    if (fs.existsSync(configPath)) {
-      const json = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      return Boolean(json.enableRemoteTitleTranslation);
-    }
-  } catch (_) {}
-  return false;
-}
-
-function saveTitleTranslateConfig(enabled) {
-  try {
-    const dir = path.dirname(configPath);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    let current = {};
-    if (fs.existsSync(configPath)) {
-      current = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-    }
-    current.enableRemoteTitleTranslation = Boolean(enabled);
-    fs.writeFileSync(configPath, JSON.stringify(current, null, 2), 'utf8');
-    process.env.AGY_ENABLE_REMOTE_TITLE_TRANSLATION = enabled ? '1' : '0';
-  } catch (_) {}
-}
-
 function buildInjectionScript() {
   if (!fs.existsSync(runtimeScriptPath)) return '';
   const lang = readConfiguredLanguage();
   const enabled = isTitleTranslateConfigEnabled();
-  let prefix =
+  const prefix =
     `try{window.__AGY_INITIAL_LANG__=${JSON.stringify(lang)};` +
-    `window.localStorage.setItem("__agy_enable_remote_title_trans__",${JSON.stringify(enabled ? '1' : '0')});}catch(_){}\n`;
-  try {
-    if (fs.existsSync(cachePath)) {
-      const safeJson = JSON.stringify(JSON.parse(fs.readFileSync(cachePath, 'utf8')));
-      prefix += `try{window.__AGY_TITLE_CACHE__=Object.assign(window.__AGY_TITLE_CACHE__||{},${safeJson});}catch(_){}\n`;
-    }
-  } catch (_) {}
+    `window.localStorage.setItem("__agy_enable_remote_title_trans__",${JSON.stringify(enabled ? '1' : '0')});}catch(_){}\n` +
+    buildTitleCachePrefix();
   const runtimeCode = fs.readFileSync(runtimeScriptPath, 'utf8');
   return `${prefix}${runtimeCode}\n;try{window.__AGY_I18N__&&window.__AGY_I18N__.syncConfigFromMain(${enabled});}catch(_){}`;
 }
 
 function loadPluginUpdater() {
-  const updaterPath = path.join(scriptsDir, 'plugin_updater.js');
-  if (!fs.existsSync(updaterPath)) return null;
-  try {
-    delete require.cache[require.resolve(updaterPath)];
-    return require(updaterPath);
-  } catch (_) {
-    return null;
-  }
+  return loadPluginUpdaterFromDirs(scriptsDir);
 }
 
 class ZhCnSidecarBridge {
@@ -337,11 +258,7 @@ class ZhCnSidecarBridge {
         const data = JSON.parse(text.slice('__AGY_CONFIG_SYNC__:'.length));
         if (typeof data.language === 'string') {
           try {
-            const dir = path.dirname(configPath);
-            if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-            const cur = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {};
-            cur.language = data.language === 'en-US' ? 'en-US' : 'zh-CN';
-            fs.writeFileSync(configPath, JSON.stringify(cur, null, 2), 'utf8');
+            saveConfigPatch({ language: data.language === 'en-US' ? 'en-US' : 'zh-CN' });
             const { injectLive } = require(path.join(scriptsDir, 'inject_live.js'));
             if (typeof injectLive === 'function') {
               injectLive('ensure', 0, 100).catch(() => {});
