@@ -5388,7 +5388,17 @@
     "Key": "键",
     "Value": "值",
     "Enter value (hidden after saving; multiline supported)": "输入值（保存后隐藏；支持多行）",
-    "Save Variable": "保存变量"
+    "Save Variable": "保存变量",
+    "Inactive — Relaunch to apply": "未生效 — 重新启动后应用",
+    "Key still active — Relaunch to stop": "密钥仍在生效 — 重新启动后停用",
+    "Relaunch": "重新启动",
+    "Changes take effect after relaunching Antigravity.": "更改将在重新启动 Antigravity 后生效。",
+    "Using your Gemini API key": "使用你的 Gemini API 密钥",
+    "Manage API Key": "管理 API 密钥",
+    "Relaunching...": "正在重新启动…",
+    "API key saved.": "API 密钥已保存。",
+    "API key reset.": "API 密钥已重置。",
+    "API key deleted.": "API 密钥已删除。"
   };
 
   const BUILT_IN_ENTRY_COUNT = Object.keys(EXACT_MAP).length;
@@ -5421,6 +5431,18 @@
   }
 
   const REGEX_RULES = [
+    [
+      /^Changes take effect after relaunching (.+?)\.$/i,
+      (_m, app) => `更改将在重新启动 ${app} 后生效。`
+    ],
+    [
+      /^Failed to relaunch (.+?)\. Please relaunch manually\.$/i,
+      (_m, app) => `重新启动 ${app} 失败，请手动重新启动。`
+    ],
+    [
+      /^Saved Gemini API key ending in (.+)$/i,
+      (_m, suffix) => `已保存的 Gemini API 密钥末尾为 ${suffix}`
+    ],
     [
       /^Running\s+(?!processes\b|agents\b)(.+)$/i,
       (_m, target) => `正在执行 ${target}`
