@@ -82,6 +82,8 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
     'Delete Project': '删除项目',
     'Archive Project': '归档项目',
     'Unarchive Project': '取消归档项目',
+    'Move to Project': '移动到项目',
+    'Remove from Project': '从项目中移除',
     'Copy Workspace Name': '复制工作区名称',
     'Workspace Settings': '工作区设置',
     'Delete Workspace': '删除工作区',

@@ -5405,6 +5405,8 @@
     "API key saved.": "API 密钥已保存。",
     "API key reset.": "API 密钥已重置。",
     "API key deleted.": "API 密钥已删除。"
+    "Move to Project": "移动到项目",
+    "Remove from Project": "从项目中移除"
   };
 
   const BUILT_IN_ENTRY_COUNT = Object.keys(EXACT_MAP).length;
@@ -6389,6 +6391,8 @@
     ],
     [/^Open Subagent:\s*(.+)$/i, '打开子 Agent：$1'],
     [/^Upgrade to\s+(.+)$/i, (_m, plan) => `升级至 ${plan.trim()}`]
+    [/^([·\u00b7]\s*)This computer$/i, '$1此计算机'],
+    [/^(.+?\s*[·\u00b7]\s*)This computer$/i, '$1此计算机']
   ];
 
   const MONTH_NAMES = {
@@ -7187,6 +7191,9 @@
   ]);
 
   const CONV_ROW_SELECTOR = '[data-testid="conversation-row-sidebar"], [data-testid*="conversation-row"]';
+  const PROJECT_HEADER_SELECTOR =
+    '[data-testid="project-header"], [data-testid*="project-header"], [data-testid="sidebar-project-header"]';
+  const PROJECT_HEADER_META_RE = /^(\s*(?:(?:.+?\s*)?[·\u00b7]\s*)?)This computer(\s*)$/i;
   const FILE_TREE_SIDEBAR_SELECTOR = '[data-testid="tab-file-tree-sidebar"]';
   const FILE_TREE_ITEM_SELECTOR = '[role="treeitem"], [data-file-uri], [data-uri], [data-testid="file-title-name"]';
 
@@ -7669,6 +7676,14 @@
 
     if (!ctx || !ctx.skipChecked) {
       if (shouldSkipElement(parent)) {
+        if (
+          currentLang === 'zh-CN' &&
+          parent.closest &&
+          parent.closest(PROJECT_HEADER_SELECTOR) &&
+          translateProjectHeaderTextNode(node)
+        ) {
+          return;
+        }
         const record = state.nodeMap.get(node);
         if (record && record.orig && node.nodeValue !== record.orig) {
           node.nodeValue = record.orig;
@@ -7924,9 +7939,15 @@
         (m & (M_PROJECT_HEADER | M_SKIP_GENERAL | M_SKIP_CODE)) ||
         ((nextFlags & F_MARKDOWN_ROOT) && (nextFlags & F_PROTECTED_MD))
       ) {
+        if (m & M_PROJECT_HEADER) {
+          translateProjectHeaderMeta(el);
+        }
         if (el.childElementCount > 0 && !(m & (M_CODE_LINE | M_EXTERNAL_PLUGIN | M_OWN_UI))) {
           translateCommentUiRoots(el);
           translateFileTreeSidebarHeaders(el);
+          if (!(m & M_PROJECT_HEADER)) {
+            translateProjectHeaderMeta(el);
+          }
         }
         return false;
       }
@@ -7964,9 +7985,12 @@
         return;
       }
       if (shouldSkipElement(root)) {
-        if (root.childElementCount > 0 && !isOwnPluginUiElement(root)) {
-          translateCommentUiRoots(root);
-          translateFileTreeSidebarHeaders(root);
+        if (!isOwnPluginUiElement(root)) {
+          translateProjectHeaderMeta(root);
+          if (root.childElementCount > 0) {
+            translateCommentUiRoots(root);
+            translateFileTreeSidebarHeaders(root);
+          }
         }
         return;
       }
@@ -8092,6 +8116,57 @@
           }
           textNode = walker.nextNode();
         }
+  function translateProjectHeaderTextNode(textNode) {
+    if (!textNode || textNode.nodeType !== 3 || isIconElement(textNode.parentElement)) return false;
+    const val = textNode.nodeValue;
+    if (!val) return false;
+    const existing = state.nodeMap.get(textNode);
+    if (existing && existing.translated === val && PROJECT_HEADER_META_RE.test(existing.orig)) {
+      return true;
+    }
+    const m = val.match(PROJECT_HEADER_META_RE);
+    if (!m) return false;
+    const nextVal = `${m[1]}此计算机${m[2]}`;
+    let rec = existing;
+    if (!rec) {
+      rec = { orig: val, translated: null };
+      state.nodeMap.set(textNode, rec);
+    } else if (val !== rec.translated) {
+      rec.orig = val;
+    }
+    rec.translated = nextVal;
+    state.translatedNodes.add(textNode);
+    if (textNode.nodeValue !== nextVal) {
+      textNode.nodeValue = nextVal;
+    }
+    return true;
+  }
+
+  function translateProjectHeaderMeta(root) {
+    if (currentLang !== 'zh-CN' || typeof document === 'undefined' || !root) return;
+    if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
+
+    let targets;
+    if (root.nodeType === 1) {
+      if (
+        (typeof root.matches === 'function' && root.matches(PROJECT_HEADER_SELECTOR)) ||
+        (typeof root.closest === 'function' && root.closest(PROJECT_HEADER_SELECTOR))
+      ) {
+        targets = [root];
+      } else if (root.childElementCount > 0 && typeof root.querySelectorAll === 'function') {
+        targets = root.querySelectorAll(PROJECT_HEADER_SELECTOR);
+      }
+    } else if (typeof root.querySelectorAll === 'function') {
+      targets = root.querySelectorAll(PROJECT_HEADER_SELECTOR);
+    }
+
+    if (!targets || targets.length === 0) return;
+    for (let i = 0; i < targets.length; i++) {
+      const walker = document.createTreeWalker(targets[i], NodeFilter.SHOW_TEXT);
+      let textNode = walker.nextNode();
+      while (textNode) {
+        translateProjectHeaderTextNode(textNode);
+        textNode = walker.nextNode();
       }
     }
   }
@@ -8103,9 +8178,7 @@
       '反重力': 'antigravity'
     };
     try {
-      const headers = document.querySelectorAll(
-        '[data-testid="project-header"], [data-testid*="project-header"], [data-testid="sidebar-project-header"]'
-      );
+      const headers = document.querySelectorAll(PROJECT_HEADER_SELECTOR);
       headers.forEach((h) => {
         for (const [zh, en] of Object.entries(REVERT_MAP)) {
           if (h.textContent && h.textContent.includes(zh)) {
@@ -8340,9 +8413,12 @@
           if (node.tagName === 'TEXTAREA' || node.tagName === 'INPUT') {
             processAttributes(node);
           } else if (shouldSkipElement(node)) {
-            if (node.childElementCount > 0 && !isOwnPluginUiElement(node)) {
-              translateCommentUiRoots(node);
-              translateFileTreeSidebarHeaders(node);
+            if (!isOwnPluginUiElement(node)) {
+              translateProjectHeaderMeta(node);
+              if (node.childElementCount > 0) {
+                translateCommentUiRoots(node);
+                translateFileTreeSidebarHeaders(node);
+              }
             }
           } else if (
             !(activeEditable && (node === activeEditable || (typeof activeEditable.contains === 'function' && activeEditable.contains(node))))
