@@ -5413,6 +5413,12 @@
     "Your use is subject to the": "您的使用须遵守",
     "Set up my environment": "配置我的环境",
     "Repo default": "仓库默认",
+    "Publish live apps": "发布在线应用",
+    "Connect Google Cloud to see and manage apps deployed from chat.": "连接 Google Cloud 以查看和管理从对话中部署的应用。",
+    "Instant shareable HTTPS URLs": "即时可分享的 HTTPS 链接",
+    "Cloud Run hosting, database & Sign-In": "Cloud Run 托管、数据库与登录服务",
+    "Use your project or 10 no-cost apps, no card": "使用您自己的项目，或免费创建 10 个应用（无需绑卡）",
+    "Connect Google Cloud": "连接 Google Cloud",
     "Move to Project": "移动到项目",
     "Remove from Project": "从项目中移除"
   };
