@@ -4976,7 +4976,7 @@
     "Runs on this computer": "在此计算机上运行",
     "Runs in the cloud": "在云端运行",
     "On this computer": "在此计算机上",
-    "This computer": "此计算机",
+    "This computer": "本机",
     "Cloud": "云端",
     "Use Global Settings": "使用全局设置",
     "Inherit Editor": "继承编辑器设置",
@@ -6452,8 +6452,8 @@
     [/^Add\s*\((\d+)\)$/i, '添加 ($1)'],
     [/^Add\s+(.+?)\s+resources$/i, (_m, src) => `添加 ${src.trim()} 资源`],
     [/^Connect your account to browse\s+(.+?)\.?$/i, (_m, target) => `连接您的账号以浏览 ${target.trim()}。`],
-    [/^([·\u00b7]\s*)This computer$/i, '$1此计算机'],
-    [/^(.+?\s*[·\u00b7]\s*)This computer$/i, '$1此计算机']
+    [/^([·\u00b7]\s*)This computer$/i, '$1本机'],
+    [/^(.+?\s*[·\u00b7]\s*)This computer$/i, '$1本机']
   ];
 
   const MONTH_NAMES = {
@@ -8286,7 +8286,7 @@
     }
     const m = val.match(PROJECT_HEADER_META_RE);
     if (!m) return false;
-    const nextVal = `${m[1]}此计算机${m[2]}`;
+    const nextVal = `${m[1]}本机${m[2]}`;
     let rec = existing;
     if (!rec) {
       rec = { orig: val, translated: null };
