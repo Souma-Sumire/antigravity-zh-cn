@@ -7213,6 +7213,21 @@
   const PROJECT_HEADER_META_RE = /^(\s*(?:(?:.+?\s*)?[·\u00b7]\s*)?)This computer(\s*)$/i;
   const FILE_TREE_SIDEBAR_SELECTOR = '[data-testid="tab-file-tree-sidebar"]';
   const FILE_TREE_ITEM_SELECTOR = '[role="treeitem"], [data-file-uri], [data-uri], [data-testid="file-title-name"]';
+  const FILE_VIEWER_SELECTOR = '[aria-label="File Viewer"], [aria-label="文件查看器"]';
+  const FILE_VIEWER_CONTENT_GUARD_SELECTOR = [
+    FILE_TREE_SIDEBAR_SELECTOR,
+    FILE_TREE_ITEM_SELECTOR,
+    '[data-markdown-root]',
+    '.monaco-editor',
+    '.cm-editor',
+    '.code-line',
+    '[data-line-tokens]',
+    'pre',
+    'code',
+    '[contenteditable=""]',
+    '[contenteditable="true"]'
+  ].join(', ');
+  const FILE_VIEWER_TOOLBAR_OVERRIDES = { Raw: '源码' };
 
   const COMMENT_UI_SELECTOR = [
     '[data-testid="comment-box"]',
@@ -7701,6 +7716,15 @@
         ) {
           return;
         }
+        if (
+          currentLang === 'zh-CN' &&
+          parent.closest &&
+          parent.closest('button, [role="button"], [role="tab"]') &&
+          parent.closest(FILE_VIEWER_SELECTOR)
+        ) {
+          translateFileViewerToolbar(parent);
+          return;
+        }
         const record = state.nodeMap.get(node);
         if (record && record.orig && node.nodeValue !== record.orig) {
           node.nodeValue = record.orig;
@@ -7955,6 +7979,7 @@
     } else {
       if (m & M_FILE_VIEWER) {
         translateFileTreeSidebarHeaders(el);
+        translateFileViewerToolbar(el);
         translateCommentUiRoots(el);
         return false;
       }
@@ -8064,6 +8089,96 @@
     }
   }
 
+  function translateControlButtons(buttons, overrides) {
+    for (let b = 0; b < buttons.length; b++) {
+      const btn = buttons[b];
+      processAttributes(btn, { skipChecked: true });
+      const walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
+      let textNode = walker.nextNode();
+      while (textNode) {
+        const val = textNode.nodeValue;
+        const trimmed = val && val.trim();
+        if (trimmed && !isIconElement(textNode.parentElement)) {
+          const exact = (overrides && overrides[trimmed]) || EXACT_MAP[trimmed];
+          if (exact) {
+            let rec = state.nodeMap.get(textNode);
+            if (!rec) {
+              rec = { orig: val, translated: null };
+              state.nodeMap.set(textNode, rec);
+            }
+            if (val !== rec.translated) {
+              rec.orig = val;
+            }
+            const leading = val.match(/^\s*/)[0];
+            const trailing = val.match(/\s*$/)[0];
+            const nextVal = leading + formatPangu(exact) + trailing;
+            rec.translated = nextVal;
+            state.translatedNodes.add(textNode);
+            if (textNode.nodeValue !== nextVal) {
+              textNode.nodeValue = nextVal;
+            }
+          }
+        }
+        textNode = walker.nextNode();
+      }
+    }
+  }
+
+  function translateFileViewerToolbar(root) {
+    if (currentLang !== 'zh-CN' || typeof document === 'undefined') return;
+    const scope = root || document;
+    if (!scope || (scope.nodeType !== 1 && scope.nodeType !== 9 && scope.nodeType !== 11)) return;
+
+    let targets;
+    if (scope.nodeType === 1) {
+      if (typeof scope.closest === 'function' && scope.closest(FILE_VIEWER_SELECTOR)) {
+        if (scope.closest(FILE_VIEWER_CONTENT_GUARD_SELECTOR)) return;
+        targets = [scope];
+      } else if (
+        scope.childElementCount > 0 &&
+        !(typeof scope.matches === 'function' && scope.matches('.code-line, [data-line-tokens], [data-file-uri], [data-uri]'))
+      ) {
+        targets = scope.querySelectorAll(FILE_VIEWER_SELECTOR);
+      } else {
+        return;
+      }
+    } else if (typeof scope.querySelectorAll === 'function') {
+      targets = scope.querySelectorAll(FILE_VIEWER_SELECTOR);
+    } else {
+      return;
+    }
+
+    if (!targets || targets.length === 0) return;
+
+    const btnSelector = 'button, [role="button"], [role="tab"]';
+    const buttons = [];
+    const seen = new Set();
+    const pushBtn = (btn) => {
+      if (!btn || btn.nodeType !== 1 || seen.has(btn)) return;
+      if (isOwnPluginUiElement(btn)) return;
+      if (btn.closest && btn.closest(FILE_VIEWER_CONTENT_GUARD_SELECTOR)) return;
+      seen.add(btn);
+      buttons.push(btn);
+    };
+
+    for (let i = 0; i < targets.length; i++) {
+      const container = targets[i];
+      if (!container || container.nodeType !== 1) continue;
+      const hostBtn = typeof container.closest === 'function' ? container.closest(btnSelector) : null;
+      if (hostBtn) pushBtn(hostBtn);
+      if (typeof container.querySelectorAll === 'function') {
+        const innerButtons = container.querySelectorAll(btnSelector);
+        for (let k = 0; k < innerButtons.length; k++) {
+          pushBtn(innerButtons[k]);
+        }
+      }
+    }
+
+    if (buttons.length > 0) {
+      translateControlButtons(buttons, FILE_VIEWER_TOOLBAR_OVERRIDES);
+    }
+  }
+
   function translateFileTreeSidebarHeaders(root) {
     if (currentLang !== 'zh-CN' || typeof document === 'undefined') return;
     const scope = root || document;
@@ -8107,38 +8222,16 @@
         }
       }
 
+      const filteredButtons = [];
       for (let b = 0; b < buttons.length; b++) {
         const btn = buttons[b];
         if (btn.closest && btn.closest(FILE_TREE_ITEM_SELECTOR)) continue;
-        processAttributes(btn, { skipChecked: true });
-        const walker = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
-        let textNode = walker.nextNode();
-        while (textNode) {
-          const val = textNode.nodeValue;
-          const trimmed = val && val.trim();
-          if (trimmed && !isIconElement(textNode.parentElement)) {
-            const exact = EXACT_MAP[trimmed];
-            if (exact) {
-              let rec = state.nodeMap.get(textNode);
-              if (!rec) {
-                rec = { orig: val, translated: null };
-                state.nodeMap.set(textNode, rec);
-              }
-              if (val !== rec.translated) {
-                rec.orig = val;
-              }
-              const leading = val.match(/^\s*/)[0];
-              const trailing = val.match(/\s*$/)[0];
-              const nextVal = leading + formatPangu(exact) + trailing;
-              rec.translated = nextVal;
-              state.translatedNodes.add(textNode);
-              if (textNode.nodeValue !== nextVal) {
-                textNode.nodeValue = nextVal;
-              }
-            }
-          }
-          textNode = walker.nextNode();
-        }
+        filteredButtons.push(btn);
+      }
+      translateControlButtons(filteredButtons);
+    }
+  }
+
   function translateProjectHeaderTextNode(textNode) {
     if (!textNode || textNode.nodeType !== 3 || isIconElement(textNode.parentElement)) return false;
     const val = textNode.nodeValue;
@@ -8441,6 +8534,12 @@
               if (node.childElementCount > 0) {
                 translateCommentUiRoots(node);
                 translateFileTreeSidebarHeaders(node);
+              }
+              if (
+                node.childElementCount > 0 ||
+                (typeof node.matches === 'function' && node.matches('button, [role="button"], [role="tab"]'))
+              ) {
+                translateFileViewerToolbar(node);
               }
             }
           } else if (
