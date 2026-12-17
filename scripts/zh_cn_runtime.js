@@ -5443,6 +5443,15 @@
     "Cloud Run hosting, database & Sign-In": "Cloud Run 托管、数据库与登录服务",
     "Use your project or 10 no-cost apps, no card": "使用您自己的项目，或免费创建 10 个应用（无需绑卡）",
     "Connect Google Cloud": "连接 Google Cloud",
+    "Connect in Chat": "在对话中连接",
+    "Waiting for sign-in...": "正在等待登录...",
+    "Waiting for sign-in…": "正在等待登录…",
+    "Google Cloud API disabled": "Google Cloud API 未启用",
+    "Create No-Cost Starter Project": "创建免费入门项目",
+    "Copied prompt to clipboard.": "已将提示词复制到剪贴板。",
+    "Unable to load apps": "无法加载应用",
+    "Sandbox is not running": "沙盒未运行",
+    "Refresh failed (Sandbox is not running) — click to retry": "刷新失败（沙盒未运行）— 点击重试",
     "Move to Project": "移动到项目",
     "Remove from Project": "从项目中移除"
   };
@@ -5477,6 +5486,17 @@
   }
 
   const REGEX_RULES = [
+    [
+      /^Cloud Run API isn['’]t enabled in (.+?)\. Choose another project above or start a no-cost Starter project\.$/i,
+      (_m, project) => `${project} 中未启用 Cloud Run API。请在上方选择其他项目，或启动一个免费入门项目。`
+    ],
+    [
+      /^Refresh failed \((.+?)\) — click to retry$/i,
+      (_m, reason) => {
+        const mapped = EXACT_MAP[reason] || EXACT_MAP[String(reason || '').trim()];
+        return `刷新失败（${mapped || reason}）— 点击重试`;
+      }
+    ],
     [
       /^Changes take effect after relaunching (.+?)\.$/i,
       (_m, app) => `更改将在重新启动 ${app} 后生效。`
