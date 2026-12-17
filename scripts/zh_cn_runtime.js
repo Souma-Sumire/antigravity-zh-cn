@@ -671,6 +671,7 @@
     "Encountered an error while running the plugin.": "运行插件时遇到错误。",
     "End": "结束",
     "Enter [user@]host[:port], or pick a host from your SSH config.": "输入 [user@]host[:port]，或从您的 SSH 配置中选择主机。",
+    "Enter [user@]host[:port], or pick a host from your SSH config. Then create the project in its window.": "输入 [user@]host[:port]，或从您的 SSH 配置中选择主机，随后在其窗口中创建项目。",
     "Enter an SSH host, for example \"devbox\" or \"user@host\".": "请输入 SSH 主机，例如 \"devbox\" 或 \"user@host\"。",
     "Error: Artifacts from remote conversations are not available here.": "错误：此处无法查看来自远程对话的产物。",
     "Error: No artifact URI provided in URL parameters.": "错误：URL 参数中未提供产物 URI。",
@@ -5967,6 +5968,10 @@
     [
       /^Running for$/i,
       '已运行'
+    ],
+    [
+      /^Connecting to\s+(.+?)(\.\.\.|…)$/i,
+      '正在连接到 $1$2'
     ],
     [
       /^Waiting for command completion\s*\(up to\s+(\d+)\s*s\)$/i,
