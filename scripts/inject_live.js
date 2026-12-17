@@ -128,7 +128,17 @@ function isCandidateTargetUrl(rawUrl, targetType) {
     const u = new URL(rawUrl);
     const proto = u.protocol.toLowerCase();
     if (targetType === 'iframe') {
-      return proto === 'plugin:' && !u.hostname.toLowerCase().startsWith('antigravity-pulse--');
+      if (proto === 'plugin:') {
+        return !u.hostname.toLowerCase().startsWith('antigravity-pulse--');
+      }
+      if (proto === 'blob:') {
+        const inner = new URL(rawUrl.slice(5));
+        return inner.protocol.toLowerCase() === 'https:' && inner.hostname.toLowerCase().endsWith('.scf.usercontent.goog');
+      }
+      if (proto === 'https:') {
+        return u.hostname.toLowerCase().endsWith('.scf.usercontent.goog') && u.pathname.startsWith('/antigravity-sidecar/');
+      }
+      return false;
     }
     if (targetType !== 'page') return false;
     if (proto === 'vscode-file:' || proto === 'vscode-webview:' || proto === 'plugin:' || proto === 'file:') {
@@ -144,7 +154,7 @@ function isCandidateTargetUrl(rawUrl, targetType) {
   }
 }
 
-const PREFLIGHT_EXPR = `(function(){try{var loc=globalThis.location,p=String(loc&&loc.protocol||"").toLowerCase(),isPlugin=p==="plugin:",isVscode=p==="vscode-file:"||p==="vscode-webview:",isTop=true;try{isTop=window.self===window.top;}catch(_){isTop=false;}var isHub=isPlugin||isVscode||(isTop&&Boolean(window.electronNative||window.nativeStorage||(typeof document!=="undefined"&&document.querySelector('link[href*="jetbox.css"], .agy-shell, [data-testid="sidebar-split"], [data-testid="settings-button"]'))));var i18n=window.__AGY_I18N__;return {isHub:isHub,isPlugin:isPlugin,loaded:Boolean(i18n),lang:i18n&&i18n.getLanguage?i18n.getLanguage():null};}catch(_){return {isHub:false,isPlugin:false,loaded:false,lang:null};}})()`;
+const PREFLIGHT_EXPR = `(function(){try{var loc=globalThis.location,p=String(loc&&loc.protocol||"").toLowerCase(),isPlugin=p==="plugin:",isVscode=p==="vscode-file:"||p==="vscode-webview:",isSidecar=false;if(p==="blob:"){try{var iu=new URL(String(loc.href||"").slice(5));isSidecar=iu.protocol.toLowerCase()==="https:"&&iu.hostname.toLowerCase().endsWith(".scf.usercontent.goog");}catch(_){}}else if(p==="https:"){isSidecar=String(loc.hostname||"").toLowerCase().endsWith(".scf.usercontent.goog");}var isTop=true;try{isTop=window.self===window.top;}catch(_){isTop=false;}var isHub=isPlugin||isSidecar||isVscode||(isTop&&Boolean(window.electronNative||window.nativeStorage||(typeof document!=="undefined"&&document.querySelector('link[href*="jetbox.css"], .agy-shell, [data-testid="sidebar-split"], [data-testid="settings-button"]'))));var i18n=window.__AGY_I18N__;return {isHub:isHub,isPlugin:isPlugin||isSidecar,isSidecar:isSidecar,loaded:Boolean(i18n),lang:i18n&&i18n.getLanguage?i18n.getLanguage():null};}catch(_){return {isHub:false,isPlugin:false,isSidecar:false,loaded:false,lang:null};}})()`;
 
 async function injectOnce(action = 'apply') {
   const { targets } = await resolveActiveTargetList();
@@ -172,13 +182,14 @@ async function injectOnce(action = 'apply') {
   }
 
   let runtimeCodeCache = null;
-  const getFullRuntimeCode = (deferInitApply, initLang) => {
+  const getFullRuntimeCode = (deferInitApply, initLang, isSidecar) => {
     if (runtimeCodeCache === null) {
       runtimeCodeCache = fs.readFileSync(runtimeScriptPath, 'utf8');
     }
     const { titleCacheCode: cacheCode } = getTitleCache();
     const flags =
       `try{window.__AGY_INITIAL_LANG__=${JSON.stringify(initLang)};` +
+      (isSidecar ? 'window.__AGY_SIDECAR_SUBFRAME__=true;' : '') +
       (deferInitApply ? 'window.__AGY_DEFER_INIT_APPLY__=true;' : '') +
       `window.localStorage.setItem("__agy_enable_remote_title_trans__",${JSON.stringify(titleTransEnabled ? '1' : '0')});}catch(_){}\n`;
     return flags + cacheCode + runtimeCodeCache;
@@ -205,7 +216,7 @@ async function injectOnce(action = 'apply') {
             expr = `window.__AGY_I18N__ && window.__AGY_I18N__.getStats();`;
           }
         } else {
-          expr = getFullRuntimeCode(false, configuredLang) + `\n;window.__AGY_I18N__ && window.__AGY_I18N__.getStats();`;
+          expr = getFullRuntimeCode(false, configuredLang, preflight.isSidecar) + `\n;window.__AGY_I18N__ && window.__AGY_I18N__.getStats();`;
         }
       } else if (action === 'sync-titles') {
         if (!preflight.loaded) {
@@ -219,7 +230,7 @@ async function injectOnce(action = 'apply') {
         }
       } else {
         const initLang = action === 'en' ? 'en-US' : action === 'zh' ? 'zh-CN' : configuredLang;
-        const runtimeCode = getFullRuntimeCode(true, initLang);
+        const runtimeCode = getFullRuntimeCode(true, initLang, preflight.isSidecar);
         const syncCfgExpr = `window.__AGY_I18N__&&window.__AGY_I18N__.syncConfigFromMain(${titleTransEnabled}),`;
         const silentArg = preflight.isPlugin ? ', { silent: true }' : '';
         if (action === 'toggle') {

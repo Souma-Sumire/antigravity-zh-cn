@@ -9,6 +9,30 @@
       if (protocol === 'vscode-file:' || protocol === 'vscode-webview:' || protocol === 'plugin:') {
         return true;
       }
+      if (protocol === 'blob:') {
+        if (!window.__AGY_SIDECAR_SUBFRAME__) return false;
+        try {
+          const innerUrl = new URL(String(loc.href || '').slice(5));
+          const innerHost = String(innerUrl.hostname || '').toLowerCase();
+          return (
+            innerHost === '127.0.0.1' ||
+            innerHost === 'localhost' ||
+            innerHost === '[::1]' ||
+            innerHost === '::1' ||
+            innerHost.endsWith('.localhost') ||
+            innerHost.endsWith('.scf.usercontent.goog')
+          );
+        } catch (_) {
+          return false;
+        }
+      }
+      if (
+        protocol === 'https:' &&
+        Boolean(window.__AGY_SIDECAR_SUBFRAME__) &&
+        String(loc.hostname || '').toLowerCase().endsWith('.scf.usercontent.goog')
+      ) {
+        return true;
+      }
       const isLoopbackHttp =
         (protocol === 'http:' || protocol === 'https:') &&
         (() => {

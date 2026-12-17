@@ -947,13 +947,47 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
       ).catch(() => {});
     };
 
+    const unwrapSidecarFrameUrl = (rawUrl) => {
+      if (!rawUrl || typeof rawUrl !== 'string') return null;
+      const trimmed = rawUrl.trim();
+      const target = trimmed.toLowerCase().startsWith('blob:') ? trimmed.slice(5) : trimmed;
+      try {
+        return new URL(target);
+      } catch (_) {
+        return null;
+      }
+    };
+
+    const isAllowedSidecarSubframeUrl = (rawUrl) => {
+      const u = unwrapSidecarFrameUrl(rawUrl);
+      if (!u) return false;
+      const proto = u.protocol.toLowerCase();
+      if (proto === 'plugin:') {
+        return !u.hostname.toLowerCase().startsWith('antigravity-pulse--');
+      }
+      if (proto === 'http:' || proto === 'https:') {
+        const host = u.hostname.toLowerCase();
+        return (
+          host === '127.0.0.1' ||
+          host === 'localhost' ||
+          host === '[::1]' ||
+          host === '::1' ||
+          host.endsWith('.localhost') ||
+          host.endsWith('.scf.usercontent.goog')
+        );
+      }
+      return false;
+    };
+
     const injectSidecarSubframe = (frame) => {
       try {
         if (!isPluginEnabled() || !frame || (frame.isDestroyed && frame.isDestroyed()) || wc.isDestroyed()) return;
         const mainFrame = wc.mainFrame;
-        if (!mainFrame || frame === mainFrame || frame.parent !== mainFrame) return;
+        if (!mainFrame || frame === mainFrame) return;
         const frameUrl = String(frame.url || '');
-        if (!isAllowedPageUrl(frameUrl) || !/^(?:https?|plugin):/i.test(frameUrl)) return;
+        if (!isAllowedSidecarSubframeUrl(frameUrl)) return;
+        const unwrapped = unwrapSidecarFrameUrl(frameUrl);
+        if (!unwrapped) return;
         const code = getRuntimeScript();
         if (!code) return;
         Promise.resolve(frame.executeJavaScript('Boolean(window.__AGY_I18N__)'))
@@ -963,10 +997,10 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
               syncLanguageToFrame(frame, getLanguageConfig());
               return;
             }
-            if (frameUrl.toLowerCase().startsWith('plugin://')) {
+            if (unwrapped.protocol.toLowerCase() === 'plugin:') {
               return frame.executeJavaScript(getBootstrapPrefix({ isSidecarSubframe: true }) + code);
             }
-            const checkExpr = '(function(u){try{var t=new URL(u),els=document.querySelectorAll(\'iframe[data-testid="sidecar-iframe"]\');for(var i=0;i<els.length;i++){var raw=els[i].getAttribute(\'src\')||els[i].src||\'\';if(!raw)continue;var s=new URL(raw,location.href);if(s.protocol===t.protocol&&s.host===t.host)return true;}}catch(_){}return false;})(' + JSON.stringify(frameUrl) + ')';
+            const checkExpr = '(function(u){try{var t=new URL(u),els=document.querySelectorAll(\'iframe[data-testid="sidecar-iframe"]\');for(var i=0;i<els.length;i++){var raw=els[i].getAttribute(\'src\')||els[i].src||\'\';if(!raw)continue;if(raw.toLowerCase().indexOf(\'blob:\')===0)raw=raw.slice(5);var s=new URL(raw,location.href);if(s.protocol===t.protocol&&s.host===t.host)return true;}}catch(_){}return false;})(' + JSON.stringify(unwrapped.href) + ')';
             return Promise.resolve(mainFrame.executeJavaScript(checkExpr))
               .then((isSidecar) => {
                 if (!isSidecar || (frame.isDestroyed && frame.isDestroyed()) || wc.isDestroyed()) return;
@@ -984,8 +1018,9 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
       const syncSubframes = (targetWc) => {
         try {
           const mf = targetWc && targetWc.mainFrame;
-          if (!mf || !Array.isArray(mf.frames)) return;
-          for (const sub of mf.frames) {
+          const allFrames = mf && (Array.isArray(mf.framesInSubtree) ? mf.framesInSubtree : mf.frames);
+          if (!mf || !Array.isArray(allFrames)) return;
+          for (const sub of allFrames) {
             if (sub && sub !== mf) {
               syncLanguageToFrame(sub, lang);
             }
@@ -1165,6 +1200,39 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
       ).catch(() => {});
     };
 
+    const scanSidecarSubframes = () => {
+      try {
+        if (!isPluginEnabled() || wc.isDestroyed()) return;
+        const mf = wc.mainFrame;
+        const allFrames = mf && (Array.isArray(mf.framesInSubtree) ? mf.framesInSubtree : mf.frames);
+        if (!mf || !Array.isArray(allFrames)) return;
+        for (const sub of allFrames) {
+          if (sub && sub !== mf) {
+            injectSidecarSubframe(sub);
+          }
+        }
+      } catch (_) {}
+    };
+
+    const subframeScanTimers = [];
+    const clearSubframeScanTimers = () => {
+      while (subframeScanTimers.length > 0) {
+        clearTimeout(subframeScanTimers.pop());
+      }
+    };
+    const scheduleSubframeScan = () => {
+      clearSubframeScanTimers();
+      // shim.html 常在加载后异步跳转为 blob:，延迟补扫可兜住导航竞态
+      for (const delay of [200, 800]) {
+        const timer = setTimeout(() => {
+          if (!wc.isDestroyed()) scanSidecarSubframes();
+        }, delay);
+        if (typeof timer.unref === 'function') timer.unref();
+        subframeScanTimers.push(timer);
+      }
+    };
+
+    wc.on('destroyed', clearSubframeScanTimers);
     wc.on('did-start-navigation', (_event, _url, isInPlace, isMainFrame) => {
       if (!isInPlace && isMainFrame) {
         hasInjectedMainDoc = false;
@@ -1177,6 +1245,7 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
     wc.on('did-finish-load', () => {
       ensureInjectIfMissing();
       syncInitialConfig();
+      scanSidecarSubframes();
     });
     wc.on('did-navigate-in-page', () => {
       if (hasInjectedMainDoc) return;
@@ -1186,10 +1255,12 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
     wc.on('did-frame-navigate', (event, _url, _code, _status, isMainFrame, frameProcessId, frameRoutingId) => {
       if (isMainFrame) return;
       injectSidecarSubframe(resolveSubframe(event, frameProcessId, frameRoutingId));
+      scheduleSubframeScan();
     });
     wc.on('did-frame-finish-load', (event, isMainFrame, frameProcessId, frameRoutingId) => {
       if (isMainFrame) return;
       injectSidecarSubframe(resolveSubframe(event, frameProcessId, frameRoutingId));
+      scheduleSubframeScan();
     });
   }
 
@@ -1207,8 +1278,9 @@ if (!global.__AGY_ZH_CN_MAIN_HOOK_LOADED__) {
         targetWc.executeJavaScript(teardownExpr, true).catch(() => {});
         try {
           const mf = targetWc.mainFrame;
-          if (mf && Array.isArray(mf.frames)) {
-            for (const sub of mf.frames) {
+          const allFrames = mf && (Array.isArray(mf.framesInSubtree) ? mf.framesInSubtree : mf.frames);
+          if (mf && Array.isArray(allFrames)) {
+            for (const sub of allFrames) {
               if (sub && sub !== mf && !(sub.isDestroyed && sub.isDestroyed())) {
                 Promise.resolve(sub.executeJavaScript(teardownExpr)).catch(() => {});
               }
