@@ -5411,6 +5411,8 @@
     "to any content or files that you upload, including content of minors. Don't generate content that infringes on others' rights, including content that deceives, harasses, or harms. When using Antigravity, you must comply with Google's": "来上传任何内容或文件（包括涉及未成年人的内容）。请勿生成侵犯他人权利的内容，包括具有欺骗性、骚扰性或有害性的内容。使用 Antigravity 时，您必须遵守 Google 的",
     ". Your use is subject to the": "。您的使用须遵守",
     "Your use is subject to the": "您的使用须遵守",
+    "Set up my environment": "配置我的环境",
+    "Repo default": "仓库默认",
     "Move to Project": "移动到项目",
     "Remove from Project": "从项目中移除"
   };
