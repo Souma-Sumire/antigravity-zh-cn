@@ -5404,7 +5404,13 @@
     "Relaunching...": "正在重新启动…",
     "API key saved.": "API 密钥已保存。",
     "API key reset.": "API 密钥已重置。",
-    "API key deleted.": "API 密钥已删除。"
+    "API key deleted.": "API 密钥已删除。",
+    "Add GitHub resources": "添加 GitHub 资源",
+    "Connect your account to browse GitHub.": "连接您的账号以浏览 GitHub。",
+    "necessary rights": "必要权限",
+    "to any content or files that you upload, including content of minors. Don't generate content that infringes on others' rights, including content that deceives, harasses, or harms. When using Antigravity, you must comply with Google's": "来上传任何内容或文件（包括涉及未成年人的内容）。请勿生成侵犯他人权利的内容，包括具有欺骗性、骚扰性或有害性的内容。使用 Antigravity 时，您必须遵守 Google 的",
+    ". Your use is subject to the": "。您的使用须遵守",
+    "Your use is subject to the": "您的使用须遵守",
     "Move to Project": "移动到项目",
     "Remove from Project": "从项目中移除"
   };
@@ -6390,7 +6396,10 @@
       (_m, files, to) => `文件：${files.trim()} · 目标：${to.trim()}`
     ],
     [/^Open Subagent:\s*(.+)$/i, '打开子 Agent：$1'],
-    [/^Upgrade to\s+(.+)$/i, (_m, plan) => `升级至 ${plan.trim()}`]
+    [/^Upgrade to\s+(.+)$/i, (_m, plan) => `升级至 ${plan.trim()}`],
+    [/^Add\s*\((\d+)\)$/i, '添加 ($1)'],
+    [/^Add\s+(.+?)\s+resources$/i, (_m, src) => `添加 ${src.trim()} 资源`],
+    [/^Connect your account to browse\s+(.+?)\.?$/i, (_m, target) => `连接您的账号以浏览 ${target.trim()}。`],
     [/^([·\u00b7]\s*)This computer$/i, '$1此计算机'],
     [/^(.+?\s*[·\u00b7]\s*)This computer$/i, '$1此计算机']
   ];
@@ -7742,6 +7751,12 @@
         }
       } else {
         translated = translateText(record.orig);
+      }
+      if (!translated && record.orig.trim() === 'and' && parent) {
+        const text = parent.textContent || '';
+        if (/服务条款|隐私权政策|Terms of Service|Privacy Policy/i.test(text)) {
+          translated = record.orig.replace(/and/i, '和');
+        }
       }
       if (!translated && record.orig.trim() === 's' && parent) {
         const hasSlot = Boolean(parent.querySelector && parent.querySelector('[data-slot]'));
