@@ -10485,7 +10485,7 @@
     }
   }
 
-  const SETTINGS_UI_VERSION = '13';
+  const SETTINGS_UI_VERSION = '14';
   const SETTINGS_NAV_ITEM_ID = 'agy-zh-cn-settings-nav-item';
   const SETTINGS_NAV_BTN_ID = 'agy-zh-cn-settings-nav-btn';
   const SETTINGS_PANEL_ID = 'agy-zh-cn-settings-panel';
@@ -10718,6 +10718,14 @@
       }
       [data-testid="settings-sidebar"][data-agy-zh-nav-active="true"] button[data-testid^="settings-nav-item-"]:not(#agy-zh-cn-settings-nav-btn) span {
         color: var(--secondary-foreground, inherit) !important;
+      }
+      [data-testid="settings-sidebar"][data-agy-zh-nav-active="true"] button[data-testid^="settings-nav-item-"]:not(#agy-zh-cn-settings-nav-btn) svg,
+      [data-testid="settings-sidebar"][data-agy-zh-nav-active="true"] button[data-testid^="settings-nav-item-"]:not(#agy-zh-cn-settings-nav-btn) span.google-symbols {
+        color: var(--muted-foreground, inherit) !important;
+      }
+      [data-testid="settings-sidebar"][data-agy-zh-nav-active="true"] button[data-testid^="settings-nav-item-"]:not(#agy-zh-cn-settings-nav-btn):hover svg,
+      [data-testid="settings-sidebar"][data-agy-zh-nav-active="true"] button[data-testid^="settings-nav-item-"]:not(#agy-zh-cn-settings-nav-btn):hover span.google-symbols {
+        color: var(--foreground, inherit) !important;
       }
       [data-agy-zh-settings-active="true"] > :not([data-agy-zh-settings-panel="true"]) {
         display: none !important;
