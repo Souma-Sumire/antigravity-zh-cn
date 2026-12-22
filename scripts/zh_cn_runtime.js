@@ -10485,7 +10485,7 @@
     }
   }
 
-  const SETTINGS_UI_VERSION = '12';
+  const SETTINGS_UI_VERSION = '13';
   const SETTINGS_NAV_ITEM_ID = 'agy-zh-cn-settings-nav-item';
   const SETTINGS_NAV_BTN_ID = 'agy-zh-cn-settings-nav-btn';
   const SETTINGS_PANEL_ID = 'agy-zh-cn-settings-panel';
@@ -10836,8 +10836,10 @@
     btn.className = active ? NAV_BTN_ACTIVE_CLASS : NAV_BTN_INACTIVE_CLASS;
     const iconEl = btn.querySelector('.agy-zh-settings-nav-icon');
     if (iconEl) {
-      iconEl.className =
-        'google-symbols agy-zh-settings-nav-icon ' + (active ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS);
+      iconEl.setAttribute(
+        'class',
+        'agy-zh-settings-nav-icon ' + (active ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS)
+      );
     }
     const labelEl = btn.querySelector('.agy-zh-settings-nav-label');
     if (labelEl) {
@@ -11323,17 +11325,22 @@
       navBtn.setAttribute('data-testid', 'settings-nav-item-Language');
       navBtn.className = isLanguageTabActive ? NAV_BTN_ACTIVE_CLASS : NAV_BTN_INACTIVE_CLASS;
 
-      const iconEl = document.createElement('span');
-      iconEl.className =
-        'google-symbols agy-zh-settings-nav-icon ' +
-        (isLanguageTabActive ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS);
+      const iconEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      iconEl.setAttribute(
+        'class',
+        'agy-zh-settings-nav-icon ' + (isLanguageTabActive ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS)
+      );
+      iconEl.setAttribute('viewBox', '0 0 24 24');
+      iconEl.setAttribute('width', '16');
+      iconEl.setAttribute('height', '16');
+      iconEl.setAttribute('fill', 'none');
+      iconEl.setAttribute('stroke', 'currentColor');
+      iconEl.setAttribute('stroke-width', '1.8');
+      iconEl.setAttribute('stroke-linecap', 'round');
+      iconEl.setAttribute('stroke-linejoin', 'round');
       iconEl.setAttribute('aria-hidden', 'true');
-      iconEl.style.display = 'flex';
-      iconEl.style.alignItems = 'center';
-      iconEl.style.justifyContent = 'center';
-      iconEl.style.fontSize = '16px';
-      iconEl.style.userSelect = 'none';
-      iconEl.textContent = 'translate';
+      iconEl.innerHTML =
+        '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>';
 
       const labelEl = document.createElement('span');
       labelEl.className =
