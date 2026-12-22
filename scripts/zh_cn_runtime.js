@@ -143,6 +143,9 @@
   }
 
   const EXACT_MAP = {
+    "Configure your interface layout, chat input, application behavior, and workspace defaults.": "配置界面布局、对话输入、应用行为和工作区默认设置。",
+    "Configure voice mode and speech dictation preferences.": "配置语音模式与语音听写偏好设置。",
+    "Control what the agent can access and run without asking for approval.": "控制智能体无需审批即可访问和执行的内容。",
     "Mute Antigravity": "将 Antigravity 静音",
     "Unmute Antigravity": "取消 Antigravity 静音",
     "Unmute mic": "取消麦克风静音",
