@@ -2172,6 +2172,7 @@
     "Review my design": "审核我的设计",
     "Review this paper": "审核此论文/文档",
     "Local Permissions": "本地权限",
+    "Remote Permissions": "远程权限",
     "Inherits from global settings. Local permissions have higher priority.": "继承自全局设置。项目专属权限具有更高的优先级。",
     "Inherits from global settings.": "继承自全局设置。",
     "Local permissions have higher priority.": "项目专属权限具有更高的优先级。",
