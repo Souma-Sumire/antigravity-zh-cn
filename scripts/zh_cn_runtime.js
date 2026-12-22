@@ -143,6 +143,37 @@
   }
 
   const EXACT_MAP = {
+    "ABFS Workspace (Beta)": "ABFS 工作区 (Beta)",
+    "Archive Workspace": "归档工作区",
+    "Archive project": "归档项目",
+    "Browser is disabled by administrator": "浏览器已被管理员停用",
+    "CitC workspace type": "CitC 工作区类型",
+    "Code Search": "代码搜索",
+    "Copy Trajectory ID": "复制轨迹 ID",
+    "Create a workspace to set the agent and environment for its conversations.": "创建工作区以为其对话设置 Agent 和运行环境。",
+    "Create workspace": "创建工作区",
+    "Default Cog branch / ref": "默认 Cog 分支 / 引用",
+    "Default Cog repository": "默认 Cog 仓库",
+    "Disabled by your organization": "已被您的组织停用",
+    "Electron (Gemini App, Browser Enabled)": "Electron（Gemini 应用，已启用浏览器）",
+    "Enable browser agent": "启用浏览器 Agent",
+    "Extension (Cider, remote agents)": "扩展（Cider，远程 Agent）",
+    "Extension (remote agents)": "扩展（远程 Agent）",
+    "Extension (remote agents, enterprise)": "扩展（远程 Agent，企业版）",
+    "Fit to Width": "适应宽度",
+    "Last 7 days": "最近 7 天",
+    "Recents": "最近",
+    "Stream error": "流错误",
+    "Telemetry is disabled for enterprise and Google Cloud plans.": "企业版与 Google Cloud 套餐已停用遥测。",
+    "Terminal command auto execution": "终端命令自动执行",
+    "There was an error with your authentication. To log in, click ": "身份验证出错。如需登录，请点击 ",
+    "To use the agent, please login ": "要使用 Agent，请登录 ",
+    "Unable to parse RpcStatus": "无法解析 RpcStatus",
+    "Unknown error": "未知错误",
+    "Web (desktop, remote agents, enterprise)": "Web（桌面端，远程 Agent，企业版）",
+    "Web (desktop, remote agents, enterprise, PWA)": "Web（桌面端，远程 Agent，企业版，PWA）",
+    "Web (mobile, remote agents, enterprise)": "Web（移动端，远程 Agent，企业版）",
+    "Web (mobile, remote agents, enterprise, PWA)": "Web（移动端，远程 Agent，企业版，PWA）",
     "Pin Project": "置顶项目",
     "Unpin Project": "取消置顶项目",
     "Show Automations": "显示自动化",
@@ -8809,7 +8840,7 @@
     }
   }
 
-  const SETTINGS_UI_VERSION = '11';
+  const SETTINGS_UI_VERSION = '12';
   const SETTINGS_NAV_ITEM_ID = 'agy-zh-cn-settings-nav-item';
   const SETTINGS_NAV_BTN_ID = 'agy-zh-cn-settings-nav-btn';
   const SETTINGS_PANEL_ID = 'agy-zh-cn-settings-panel';
@@ -9053,6 +9084,8 @@
     'flex items-center gap-1.5 w-full px-2 py-1 rounded-lg cursor-pointer border-none text-left transition-all outline-none';
   const NAV_BTN_ACTIVE_CLASS = NAV_BTN_BASE_CLASS + ' bg-sidebar-secondary';
   const NAV_BTN_INACTIVE_CLASS = NAV_BTN_BASE_CLASS + ' hover:bg-sidebar-muted';
+  const NAV_ICON_ACTIVE_CLASS = 'shrink-0 transition-colors text-foreground';
+  const NAV_ICON_INACTIVE_CLASS = 'shrink-0 transition-colors text-muted-foreground group-hover/nav-item:text-foreground';
   const NAV_SPAN_ACTIVE_CLASS = 'transition-colors select-none truncate flex-1 text-foreground';
   const NAV_SPAN_INACTIVE_CLASS =
     'transition-colors select-none truncate flex-1 text-secondary-foreground group-hover/nav-item:text-foreground';
@@ -9156,6 +9189,11 @@
     const btn = document.getElementById(SETTINGS_NAV_BTN_ID);
     if (!btn) return;
     btn.className = active ? NAV_BTN_ACTIVE_CLASS : NAV_BTN_INACTIVE_CLASS;
+    const iconEl = btn.querySelector('.agy-zh-settings-nav-icon');
+    if (iconEl) {
+      iconEl.className =
+        'google-symbols agy-zh-settings-nav-icon ' + (active ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS);
+    }
     const labelEl = btn.querySelector('.agy-zh-settings-nav-label');
     if (labelEl) {
       labelEl.className = 'agy-zh-settings-nav-label ' + (active ? NAV_SPAN_ACTIVE_CLASS : NAV_SPAN_INACTIVE_CLASS);
@@ -9640,6 +9678,18 @@
       navBtn.setAttribute('data-testid', 'settings-nav-item-Language');
       navBtn.className = isLanguageTabActive ? NAV_BTN_ACTIVE_CLASS : NAV_BTN_INACTIVE_CLASS;
 
+      const iconEl = document.createElement('span');
+      iconEl.className =
+        'google-symbols agy-zh-settings-nav-icon ' +
+        (isLanguageTabActive ? NAV_ICON_ACTIVE_CLASS : NAV_ICON_INACTIVE_CLASS);
+      iconEl.setAttribute('aria-hidden', 'true');
+      iconEl.style.display = 'flex';
+      iconEl.style.alignItems = 'center';
+      iconEl.style.justifyContent = 'center';
+      iconEl.style.fontSize = '16px';
+      iconEl.style.userSelect = 'none';
+      iconEl.textContent = 'translate';
+
       const labelEl = document.createElement('span');
       labelEl.className =
         'agy-zh-settings-nav-label ' + (isLanguageTabActive ? NAV_SPAN_ACTIVE_CLASS : NAV_SPAN_INACTIVE_CLASS);
@@ -9649,6 +9699,7 @@
       dotEl.className = 'agy-zh-update-dot';
       dotEl.setAttribute('aria-hidden', 'true');
 
+      navBtn.appendChild(iconEl);
       navBtn.appendChild(labelEl);
       navBtn.appendChild(dotEl);
       navBtn.addEventListener('click', (e) => {
