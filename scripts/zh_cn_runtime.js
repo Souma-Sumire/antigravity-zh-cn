@@ -143,6 +143,7 @@
   }
 
   const EXACT_MAP = {
+    "Configure remote control, network secrets, environment variables, and runtime settings for your local and remote environments.": "为本地与远程环境配置远程控制、网络密钥、环境变量和运行时设置。",
     "Configure your interface layout, chat input, application behavior, and workspace defaults.": "配置界面布局、对话输入、应用行为和工作区默认设置。",
     "Configure voice mode and speech dictation preferences.": "配置语音模式与语音听写偏好设置。",
     "Control what the agent can access and run without asking for approval.": "控制智能体无需审批即可访问和执行的内容。",
