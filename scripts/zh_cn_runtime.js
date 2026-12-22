@@ -143,6 +143,11 @@
   }
 
   const EXACT_MAP = {
+    "Mute Antigravity": "静音 Antigravity",
+    "Unmute Antigravity": "取消 Antigravity 静音",
+    "Unmute mic": "取消麦克风静音",
+    "Voice Speed": "语音语速",
+    "The precursor to Helium for speed and efficiency": "Helium 的前代模型，主打速度与效率",
     "ABFS Workspace (Beta)": "ABFS 工作区 (Beta)",
     "Archive Workspace": "归档工作区",
     "Archive project": "归档项目",
@@ -4966,7 +4971,7 @@
     "Dark preview": "深色预览",
     "Light preview": "浅色预览",
     "Execution": "执行设置",
-    "Type": "输入",
+    "Type": "类型",
     "and select": "并选择",
     "Fill": "撑满",
     "Slow": "平缓",
@@ -5517,6 +5522,30 @@
   }
 
   const REGEX_RULES = [
+    [
+      /^Mute mic \((.+?)\)$/i,
+      (_m, sc) => `麦克风静音 (${sc})`
+    ],
+    [
+      /^Unmute mic \((.+?)\)$/i,
+      (_m, sc) => `取消麦克风静音 (${sc})`
+    ],
+    [
+      /^Mute Antigravity \((.+?)\)$/i,
+      (_m, sc) => `静音 Antigravity (${sc})`
+    ],
+    [
+      /^Unmute Antigravity \((.+?)\)$/i,
+      (_m, sc) => `取消 Antigravity 静音 (${sc})`
+    ],
+    [
+      /^Voice [Ss]peed,\s*(.+)$/,
+      (_m, speed) => `语音语速，${speed}`
+    ],
+    [
+      /^Upload all local \((\d+)\)$/i,
+      (_m, count) => `上传全部本地项 (${count})`
+    ],
     [
       /^Cloud Run API isn['’]t enabled in (.+?)\. Choose another project above or start a no-cost Starter project\.$/i,
       (_m, project) => `${project} 中未启用 Cloud Run API。请在上方选择其他项目，或启动一个免费入门项目。`
